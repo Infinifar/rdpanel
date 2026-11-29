@@ -59,6 +59,7 @@ type Handler struct {
 	svc          *Service
 	secretDigest []byte
 	realIPHeader string
+	allowFrom    []netip.Prefix
 	log          *slog.Logger
 	total        *prometheus.CounterVec
 }
@@ -67,6 +68,13 @@ type Handler struct {
 // presents (AUTHZ_SECRET_FILE); realIPHeader is the panel's configured
 // client-IP header (also refused); reg may be nil.
 func NewHandler(svc *Service, secret, realIPHeader string, reg prometheus.Registerer, log *slog.Logger) (*Handler, error) {
+	return NewHandlerFrom(svc, secret, realIPHeader, nil, reg, log)
+}
+
+// NewHandlerFrom is NewHandler that also answers TCP peers in allowFrom
+// (hbbs in another container: hbbs.authz_allow_from). The secret and the
+// no-forwarding-headers rule apply to them as to loopback.
+func NewHandlerFrom(svc *Service, secret, realIPHeader string, allowFrom []netip.Prefix, reg prometheus.Registerer, log *slog.Logger) (*Handler, error) {
 	if svc == nil || secret == "" {
 		return nil, errors.New("authz: service and secret are required")
 	}
@@ -76,6 +84,7 @@ func NewHandler(svc *Service, secret, realIPHeader string, reg prometheus.Regist
 	h := &Handler{
 		svc:          svc,
 		secretDigest: crypto.HashToken(secret),
+		allowFrom:    allowFrom,
 		realIPHeader: http.CanonicalHeaderKey(realIPHeader),
 		log:          log,
 		total: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -95,7 +104,7 @@ func NewHandler(svc *Service, secret, realIPHeader string, reg prometheus.Regist
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !loopbackPeer(r.RemoteAddr) || h.proxied(r) {
+	if r.Method != http.MethodPost || !h.allowedPeer(r.RemoteAddr) || h.proxied(r) {
 		httpx.NotFound(w, r)
 		return
 	}
@@ -160,6 +169,28 @@ func (h *Handler) proxied(r *http.Request) bool {
 	}
 	if h.realIPHeader != "" {
 		if _, ok := r.Header[h.realIPHeader]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// allowedPeer: a loopback peer, or one in hbbs.authz_allow_from.
+func (h *Handler) allowedPeer(remote string) bool {
+	if loopbackPeer(remote) {
+		return true
+	}
+	host, _, err := net.SplitHostPort(remote)
+	if err != nil {
+		return false
+	}
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	for _, p := range h.allowFrom {
+		if p.Contains(a) {
 			return true
 		}
 	}

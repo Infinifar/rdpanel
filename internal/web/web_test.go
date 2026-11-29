@@ -94,7 +94,7 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Errorf("connect-src must not allow every WebSocket host: %q", csp)
 	}
 	rec = serve(SecurityHeaders(false, ConnectSources{Origins: []string{"wss://rd.example.com/ws/id", "javascript:alert(1)", "wss://bad host/x", "wss://rd.example.com/ws/relay"}})(http.NotFoundHandler()), http.MethodGet, "/")
-	if c := rec.Header().Get("Content-Security-Policy"); !strings.Contains(c, "connect-src 'self' ws://example.com wss://rd.example.com;") {
+	if c := rec.Header().Get("Content-Security-Policy"); !strings.Contains(c, "connect-src 'self' ws://example.com wss://example.com wss://rd.example.com;") {
 		t.Errorf("connect-src = %q", c)
 	}
 	rec = serve(SecurityHeaders(false, ConnectSources{AnyWSS: true})(http.NotFoundHandler()), http.MethodGet, "/")

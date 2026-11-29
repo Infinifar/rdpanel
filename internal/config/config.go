@@ -301,6 +301,14 @@ type HBBSConfig struct {
 	// authorization endpoint; generated (32 random bytes, hex, mode 0600)
 	// when missing. Default: <DataDir>/hbbs-authz.key.
 	AuthzSecretFile string `yaml:"authz_secret_file"`
+	// AuthzAllowFrom lists IPs/CIDRs, besides loopback, whose TCP peers may
+	// call the authorization endpoint (still with the secret and without
+	// forwarding headers): hbbs in another container or pod, reaching the
+	// panel over a Docker bridge or a cluster network. Default: empty
+	// (loopback only).
+	AuthzAllowFrom []string `yaml:"authz_allow_from"`
+
+	authzAllowFrom []netip.Prefix
 }
 
 // WSIDAddr returns the hbbs WebSocket address (WSIDServer if set, else IDServer port + 2).
@@ -531,6 +539,7 @@ func (c *Config) envVars() []envVar {
 		{"RDPANEL_HBBS_LIST_DIR", str(&c.HBBS.ListDir)},
 		{"RDPANEL_HBBS_AUTHZ", boolean(&c.HBBS.Authz)},
 		{"RDPANEL_HBBS_AUTHZ_SECRET_FILE", str(&c.HBBS.AuthzSecretFile)},
+		{"RDPANEL_HBBS_AUTHZ_ALLOW_FROM", list(&c.HBBS.AuthzAllowFrom)},
 		{"RDPANEL_LOG_LEVEL", str(&c.Log.Level)},
 		{"RDPANEL_LOG_FORMAT", str(&c.Log.Format)},
 		{"RDPANEL_LOGS_BUFFER", integer(&c.Logs.Buffer)},
@@ -733,6 +742,9 @@ func (c *Config) Validate() error {
 	if c.HTTP.trustedProxies, err = ParsePrefixes(c.HTTP.TrustedProxies); err != nil {
 		add("http.trusted_proxies: %v", err)
 	}
+	if c.HBBS.authzAllowFrom, err = ParsePrefixes(c.HBBS.AuthzAllowFrom); err != nil {
+		add("hbbs.authz_allow_from: %v", err)
+	}
 	if c.HTTP.metricsAllow, err = ParsePrefixes(c.HTTP.MetricsAllow); err != nil {
 		add("http.metrics_allow: %v", err)
 	}
@@ -831,6 +843,10 @@ func (c *Config) Validate() error {
 
 // TrustedProxyPrefixes returns the parsed trusted proxy networks (valid after Validate).
 func (h *HTTPConfig) TrustedProxyPrefixes() []netip.Prefix { return h.trustedProxies }
+
+// AuthzAllowFromPrefixes returns the parsed extra peers of the hbbs
+// authorization endpoint (valid after Validate).
+func (h *HBBSConfig) AuthzAllowFromPrefixes() []netip.Prefix { return h.authzAllowFrom }
 
 // MetricsAllowPrefixes returns the parsed /metrics allow-list (valid after Validate).
 func (h *HTTPConfig) MetricsAllowPrefixes() []netip.Prefix { return h.metricsAllow }

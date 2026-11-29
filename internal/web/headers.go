@@ -77,11 +77,15 @@ func SecurityHeaders(hsts bool, connect ConnectSources) func(http.Handler) http.
 			// not match ws(s) with 'self', so name the origin explicitly.
 			conn := extra.String()
 			if safeHost(r.Host) {
-				scheme := "ws://"
 				if hsts || r.TLS != nil {
-					scheme = "wss://"
+					conn = " wss://" + r.Host + conn
+				} else {
+					// Plain http here may still be https to the browser: TLS
+					// ends at a proxy the panel was not told about. Name both;
+					// a browser on an http page never uses wss://, one on an
+					// https page never ws://, so neither widens anything.
+					conn = " ws://" + r.Host + " wss://" + r.Host + conn
 				}
-				conn = " " + scheme + r.Host + conn
 			}
 			h.Set("Content-Security-Policy", fmt.Sprintf(ContentSecurityPolicy, conn))
 			h.Set("X-Content-Type-Options", "nosniff")

@@ -116,8 +116,8 @@ func (a *App) initAuthz() error {
 		return fmt.Errorf("hbbs authz secret: %w", err)
 	}
 	a.keySecrets = append(a.keySecrets, secret)
-	h, err := authz.NewHandler(&authz.Service{Store: a.Store, JWT: a.JWT}, secret, a.Config.HTTP.RealIPHeader,
-		a.Registry, a.Log.With("component", "authz"))
+	h, err := authz.NewHandlerFrom(&authz.Service{Store: a.Store, JWT: a.JWT}, secret, a.Config.HTTP.RealIPHeader,
+		cfg.AuthzAllowFromPrefixes(), a.Registry, a.Log.With("component", "authz"))
 	if err != nil {
 		return err
 	}

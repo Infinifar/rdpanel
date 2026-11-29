@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -169,5 +170,32 @@ func TestNewHandlerNeedsSecret(t *testing.T) {
 	}
 	if _, err := NewHandler(nil, testSecret, "", nil, nil); err == nil {
 		t.Fatal("nil service accepted")
+	}
+}
+
+// hbbs in another container (hbbs.authz_allow_from): its bridge address is
+// answered, with the secret and without forwarding headers; other private
+// peers are not.
+func TestHandlerAllowFrom(t *testing.T) {
+	f := newFixture(t)
+	h, err := NewHandlerFrom(f.svc, testSecret, "X-Forwarded-For", []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16")}, prometheus.NewRegistry(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"target_id":"` + devOffice + `","token":"","conn_type":0,"controller_ip":"198.51.100.7","kind":"punch_hole"}`
+	if rec := call(h, http.MethodPost, "172.18.0.3:40000", body, bearer(testSecret)); rec.Code == http.StatusNotFound {
+		t.Fatalf("allowed bridge peer: %d %s", rec.Code, rec.Body.String())
+	}
+	for name, c := range map[string]struct {
+		remote string
+		hdr    map[string]string
+	}{
+		"other private peer": {"10.0.0.5:40000", bearer(testSecret)},
+		"no secret":          {"172.18.0.3:40000", nil},
+		"proxied":            {"172.18.0.3:40000", map[string]string{"Authorization": "Bearer " + testSecret, "X-Forwarded-For": "1.2.3.4"}},
+	} {
+		if rec := call(h, http.MethodPost, c.remote, body, c.hdr); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", name, rec.Code)
+		}
 	}
 }

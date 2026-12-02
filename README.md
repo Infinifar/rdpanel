@@ -24,7 +24,7 @@ A Go backend + React UI for [RustDesk](https://rustdesk.com), and a drop-in repl
 ## Contents
 
 - [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start-docker)
-- [Documentation](#documentation) · [Building from source](#building-from-source) ·
+- [Documentation](#documentation) · [AI agents (MCP)](#ai-agents-mcp) · [Building from source](#building-from-source) ·
   [Commands](#commands) · [HTTP surface](#http-surface) · [Development](#development)
 - [Links](#links) · [License](#license)
 
@@ -63,6 +63,9 @@ A Go backend + React UI for [RustDesk](https://rustdesk.com), and a drop-in repl
   - always-use-relay, must-login, IP blocker, block/blacklists, bandwidth;
   - opt-in keepalive for TCP/WebSocket clients;
   - a reconciler stores the desired state and re-applies it after hbbs/hbbr restarts.
+- **AI agents (MCP):** `rdpanel mcp` lets Claude Code, Claude Desktop and other MCP clients
+  administer the panel with your API token; read-only by default, writes and destructive
+  tools only when enabled ([below](#ai-agents-mcp), [docs/mcp.md](docs/mcp.md)).
 - **Secure defaults:** hashed tokens, AEAD-encrypted secrets at rest, argon2id passwords,
   PKCE, CSRF-protected cookie sessions, strict CSP, login rate limiting,
   trusted-proxy-only client IPs, no account linking by unverified e-mail.
@@ -138,6 +141,7 @@ the lejianwen API/login patches + hardening and keepalive fixes).
 | [`docs/configuration.md`](docs/configuration.md) | every `RDPANEL_*` setting with its YAML key and default |
 | [`deploy/helm/rdpanel`](deploy/helm/rdpanel) | Kubernetes (Helm chart) |
 | [`docs/api.md`](docs/api.md) | admin API for scripts: personal API tokens, curl examples; interactive docs (Swagger UI) at `/api/v1/docs` on the admin host |
+| [`docs/mcp.md`](docs/mcp.md) | MCP server for AI agents: tool tiers, security model, Claude Code / Claude Desktop setup, the opt-in `/api/v1/mcp` endpoint |
 | [`docs/web-client.md`](docs/web-client.md) | browser remote desktop client: proxy requirements, who can use it, security model |
 | [`docs/install-client.md`](docs/install-client.md), [`docs/share-links.md`](docs/share-links.md) | preconfigured client downloads; public share links for people without an account |
 | [`docs/acl-policy.md`](docs/acl-policy.md) | declarative Access Policy (Tailscale-style HuJSON), roles, test assertions and GitOps workflow |
@@ -150,6 +154,57 @@ the lejianwen API/login patches + hardening and keepalive fixes).
 
 **Coming from lejianwen/rustdesk-api?** Keep the same `RUSTDESK_API_JWT_KEY` and hbbs key
 pair, then run `rdpanel migrate-legacy --from rustdeskapi.db --dry-run`.
+
+## AI agents (MCP)
+
+`rdpanel mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on stdio: an
+agent starts it on your machine and it calls the panel's admin API with a personal API token
+(Profile & security → **API tokens**). It acts with that token's rights and nothing more: a
+*Read only* token or a `user`-role account gets fewer tools, and the panel checks every call
+and audits every change.
+
+- **Read-only by default:** devices and online status, users, groups, address books, ACLs and
+  policy tests, audit logs, hbbs/hbbr health, settings and logs, relays.
+- `--allow-write`: create and change devices, users (no passwords), groups, address books,
+  ACL rules, roles, strategies.
+- `--allow-dangerous`: deletions, role/status changes, 2FA and session resets, kicks, hbbs
+  console, server/panel settings and access policy. These tools are marked `[DANGEROUS]` and
+  each needs a `confirm` argument repeating its target.
+- Passwords, tokens and keys never appear in tool output.
+
+Claude Code:
+
+```sh
+claude mcp add rdpanel --scope user \
+  --env RDPANEL_URL=https://desk-admin.example.com \
+  --env RDPANEL_TOKEN=rdp_... \
+  -- rdpanel mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`, Settings → Developer → Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "rdpanel": {
+      "command": "C:\\Tools\\rdpanel.exe",
+      "args": ["mcp", "--url", "https://desk-admin.example.com", "--token-file", "C:\\Users\\me\\.rdpanel-token"]
+    }
+  }
+}
+```
+
+The binary: `go install github.com/bropines/rdpanel/cmd/rdpanel@latest`, `make build`, or the
+image (`docker run -i --rm -e RDPANEL_URL -e RDPANEL_TOKEN --entrypoint /usr/bin/rdpanel
+ghcr.io/bropines/rdpanel:latest mcp`). Operators can also serve MCP from the panel itself at
+`/api/v1/mcp` (`RDPANEL_MCP=read|write|dangerous`, off by default; API tokens only):
+
+```sh
+claude mcp add --transport http rdpanel https://desk-admin.example.com/api/v1/mcp \
+  --header "Authorization: Bearer rdp_..."
+```
+
+Tool list, token file setup and details: [docs/mcp.md](docs/mcp.md).
 
 ## Building from source
 
@@ -190,6 +245,7 @@ Without `make web` the binary still builds and serves a placeholder page instead
 | `rdpanel user create [--admin] [--password-stdin] [--email E] [--display-name N] <username>` | create a user; password from the terminal prompt or stdin, never logged |
 | `rdpanel user reset-password [--password-stdin] <username>` | set a new password and revoke all of the user's sessions/tokens |
 | `rdpanel migrate-legacy --from <rustdeskapi.db> [--dry-run] [--report F] [--force]` | import a lejianwen/rustdesk-api v2.7 database (users, passwords, OAuth links, address books, devices, tokens, audit) |
+| `rdpanel mcp [--url URL] [--token-file F] [--allow-write] [--allow-dangerous]` | MCP server on stdio for AI agents, acting through the admin API with an API token (`RDPANEL_URL`, `RDPANEL_TOKEN`; [docs/mcp.md](docs/mcp.md)) |
 | `rdpanel config print` | effective configuration, secrets redacted |
 | `rdpanel version` | build information |
 
@@ -200,6 +256,7 @@ Without `make web` the binary still builds and serves a placeholder page instead
 | `/api/*` | RustDesk client API |
 | `/api/v1/admin/*` | panel JSON API (contract: [`api/openapi.yaml`](api/openapi.yaml)) |
 | `/api/v1/events` | Server-Sent Events (presence, audit) |
+| `/api/v1/mcp` | MCP over streamable HTTP for AI agents (`RDPANEL_MCP`, off by default; [mcp.md](docs/mcp.md)) |
 | `/s/*` | public share link pages (`RDPANEL_SHARE_LINKS_ENABLED`, [share-links.md](docs/share-links.md)) |
 | `/healthz` | liveness + DB ping |
 | `/metrics` | Prometheus metrics (restricted by `RDPANEL_METRICS_ALLOW`) |

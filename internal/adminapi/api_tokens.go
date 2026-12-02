@@ -35,6 +35,19 @@ func bearerFrom(r *http.Request) (string, bool) {
 	return auth.BearerToken(h)
 }
 
+type deferScopeKey struct{}
+
+// DeferTokenScope marks requests whose HTTP method says nothing about the
+// operation (the MCP endpoint: every message is a POST), so a read-only API
+// token is not refused for the method alone. Such a handler must not act
+// itself: every admin API call it makes on the token's behalf is a fresh
+// request, checked again with the token's real scope.
+func DeferTokenScope(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), deferScopeKey{}, true)))
+	})
+}
+
 // loadAPIToken authenticates r by a personal API token. Failures are
 // rate-limited per client IP like logins; the token is never logged.
 func (m *sessions) loadAPIToken(w http.ResponseWriter, r *http.Request, next http.Handler, plain string) {
@@ -60,7 +73,8 @@ func (m *sessions) loadAPIToken(w http.ResponseWriter, r *http.Request, next htt
 	}
 	m.limiter.Success(key)
 	m.d.Telemetry.APITokenAuth(metrics.ResultSuccess)
-	if info.APIToken.Scope != store.APITokenWrite && r.Method != http.MethodGet && r.Method != http.MethodHead {
+	if info.APIToken.Scope != store.APITokenWrite && r.Method != http.MethodGet && r.Method != http.MethodHead &&
+		ctx.Value(deferScopeKey{}) == nil {
 		httpx.WriteError(w, http.StatusForbidden, "insufficient_scope", "this API token is read-only")
 		return
 	}

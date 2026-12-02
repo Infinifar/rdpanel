@@ -32,6 +32,11 @@ Usage:
   rdpanel migrate-legacy --from <rustdeskapi.db> [--dry-run] [--report <file>] [--force]
                          [--allow-version N] [--legacy-tz Z]
                                                   import a lejianwen/rustdesk-api v2.7 database
+  rdpanel mcp [--url URL] [--token-file F] [--allow-write] [--allow-dangerous]
+                                                  MCP server on stdio for AI agents, acting via
+                                                  the admin API of the panel at URL ($RDPANEL_URL)
+                                                  with an API token ($RDPANEL_TOKEN); read-only
+                                                  tools unless allowed (see docs/mcp.md)
   rdpanel config print                            show effective config (secrets redacted)
   rdpanel version                                 show build information
 
@@ -81,6 +86,8 @@ func run(ctx context.Context, args []string, env config.LookupFunc, stdio Stdio)
 		return cmdAgent(ctx, args[1:], env, stdio)
 	case "migrate-legacy":
 		return cmdMigrateLegacy(ctx, args[1:], env, stdio)
+	case "mcp":
+		return cmdMCP(ctx, args[1:], env, stdio)
 	case "config":
 		if len(args) != 2 || args[1] != "print" {
 			return fmt.Errorf("%w: expected `config print`", errUsage)

@@ -228,6 +228,19 @@ func TestAPIDocs(t *testing.T) {
 	}
 }
 
+func TestMCPMode(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil || cfg.MCP != MCPOff {
+		t.Fatalf("default: %q %v", cfg.MCP, err)
+	}
+	if cfg, err = Load(env(map[string]string{"RDPANEL_MCP": " Write "})); err != nil || cfg.MCP != MCPWrite {
+		t.Fatalf("write: %q %v", cfg.MCP, err)
+	}
+	if _, err = Load(env(map[string]string{"RDPANEL_MCP": "yes"})); err == nil {
+		t.Fatal("invalid mcp mode accepted")
+	}
+}
+
 func TestHBBSAuthzSettings(t *testing.T) {
 	cfg, err := Load(env(map[string]string{"RDPANEL_DATA_DIR": "/srv/panel"}))
 	if err != nil {

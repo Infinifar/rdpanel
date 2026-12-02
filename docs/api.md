@@ -134,6 +134,12 @@ Full specification and GitOps workflow guide: [`docs/acl-policy.md`](acl-policy.
 Errors always have the body `{"error":{"code":"...","message":"..."}}`; the codes are
 listed at the top of `api/openapi.yaml`.
 
+## AI agents (MCP)
+
+The same tokens drive the MCP server for AI agents: `rdpanel mcp` (stdio) or the opt-in
+`/api/v1/mcp` endpoint. `GET /auth/me` reports the token's access as `api_token_scope`
+(`read` or `write`) so clients can hide what they cannot do. See [mcp.md](mcp.md).
+
 ## Monitoring
 
 `rdpanel_auth_api_token_requests_total{result="success|failure|rate_limited"}` counts

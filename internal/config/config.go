@@ -64,6 +64,10 @@ type Config struct {
 	// spec at /api/v1/openapi.{yaml,json}: "auth" (signed-in users, default),
 	// "public" (readable without login) or "off" (404).
 	APIDocs string `yaml:"api_docs"`
+	// MCP is the panel-hosted Model Context Protocol endpoint at
+	// /api/v1/mcp (personal API tokens only): "off" (default, 404), "read",
+	// "write" or "dangerous" — the most powerful tool tier offered.
+	MCP string `yaml:"mcp"`
 
 	Auth       AuthConfig       `yaml:"auth"`
 	WebAuthn   WebAuthnConfig   `yaml:"webauthn"`
@@ -369,6 +373,14 @@ const (
 	APIDocsOff    = "off"
 )
 
+// MCP endpoint modes (Config.MCP): the highest tool tier offered.
+const (
+	MCPOff       = "off"
+	MCPRead      = "read"
+	MCPWrite     = "write"
+	MCPDangerous = "dangerous"
+)
+
 // clientVersionRe matches RustDesk release tags (client_downloads.version).
 var clientVersionRe = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
 
@@ -379,6 +391,7 @@ func Defaults() *Config {
 		DataDir:         "/data",
 		UpdateCheck:     true,
 		APIDocs:         APIDocsAuth,
+		MCP:             MCPOff,
 		WebClient:       WebClientConfig{Enabled: true},
 		Clients:         ClientsConfig{SysinfoPresets: true},
 		ClientDownloads: ClientDownloadsConfig{Enabled: true},
@@ -546,6 +559,7 @@ func (c *Config) envVars() []envVar {
 		{"RDPANEL_LOGS_DIR", str(&c.Logs.Dir)},
 		{"RDPANEL_UPDATE_CHECK", boolean(&c.UpdateCheck)},
 		{"RDPANEL_API_DOCS", str(&c.APIDocs)},
+		{"RDPANEL_MCP", str(&c.MCP)},
 		{"RDPANEL_SMTP_HOST", str(&c.SMTP.Host)},
 		{"RDPANEL_SMTP_PORT", integer(&c.SMTP.Port)},
 		{"RDPANEL_SMTP_USERNAME", str(&c.SMTP.Username)},
@@ -666,6 +680,10 @@ func (c *Config) fillDerived() {
 	if c.APIDocs == "" {
 		c.APIDocs = APIDocsAuth
 	}
+	c.MCP = strings.ToLower(strings.TrimSpace(c.MCP))
+	if c.MCP == "" {
+		c.MCP = MCPOff
+	}
 	c.SMTP.Host = strings.TrimSpace(c.SMTP.Host)
 	c.SMTP.Encryption = strings.ToLower(strings.TrimSpace(c.SMTP.Encryption))
 	if c.SMTP.Encryption == "" {
@@ -779,6 +797,11 @@ func (c *Config) Validate() error {
 	case APIDocsAuth, APIDocsPublic, APIDocsOff:
 	default:
 		add("api_docs %q: must be auth, public or off", c.APIDocs)
+	}
+	switch c.MCP {
+	case MCPOff, MCPRead, MCPWrite, MCPDangerous:
+	default:
+		add("mcp %q: must be off, read, write or dangerous", c.MCP)
 	}
 	switch c.Log.Format {
 	case "json", "text":

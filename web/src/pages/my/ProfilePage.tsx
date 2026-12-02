@@ -21,6 +21,7 @@ import { useMe } from "@/lib/session";
 import { useTableSearch } from "@/lib/use-table";
 import { oidcErrorKey } from "@/pages/login-errors";
 import { ApiTokensSection } from "@/pages/my/ApiTokensSection";
+import { McpConnectSection } from "@/pages/my/McpConnectSection";
 import { EmailSection } from "@/pages/my/EmailSection";
 import { PasskeysSection } from "@/pages/my/PasskeysSection";
 import { TotpSection } from "@/pages/my/TotpSection";
@@ -256,6 +257,9 @@ export function ProfilePage() {
           </a>
         </p>
         <ApiTokensSection />
+      </Section>
+      <Section title={t("mcpConnect.title")} description={t("mcpConnect.hint")}>
+        <McpConnectSection />
       </Section>
     </div>
   );

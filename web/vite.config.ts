@@ -116,7 +116,7 @@ export default defineConfig(({ mode }) => {
         : {
             "/api": "http://127.0.0.1:21114",
             "/healthz": "http://127.0.0.1:21114",
-            "^/s/[^/]+/(info|windows/.*)$": "http://127.0.0.1:21114",
+            "^/s/[^/]+/(info|install[.](ps1|sh)|windows/.*)$": "http://127.0.0.1:21114",
           },
     },
     test: {

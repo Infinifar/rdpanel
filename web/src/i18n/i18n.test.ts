@@ -54,3 +54,25 @@ describe("locales", () => {
     }
   });
 });
+
+describe("translation keys used in the code", () => {
+  // Literal t("a.b") calls in the app (not mocks or tests): a key missing from
+  // the locales renders as the raw key, and the parity test above cannot see it.
+  const sources = import.meta.glob(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}", "!/src/mocks/**", "!/src/test/**"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>;
+  const known = new Set(keys(en as Tree).map((k) => k.replace(PLURAL, "")));
+
+  it("every literal key exists in en", () => {
+    const missing: string[] = [];
+    for (const [file, src] of Object.entries(sources)) {
+      for (const m of src.matchAll(/\bt\(\s*"([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)"/g)) {
+        if (m[1] && !known.has(m[1])) missing.push(`${m[1]} (${file})`);
+      }
+    }
+    expect(Object.keys(sources).length).toBeGreaterThan(50);
+    expect(missing).toEqual([]);
+  });
+});

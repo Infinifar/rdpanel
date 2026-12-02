@@ -35,17 +35,88 @@ const maxLogoPixels = 4096
 
 // brandingDTO is components.schemas.Branding.
 type brandingDTO struct {
-	Title           string  `json:"title"`
-	LogoURL         *string `json:"logo_url"`
-	WelcomeMarkdown string  `json:"welcome_markdown"`
-	WebClientURL    *string `json:"web_client_url"`
+	Title             string   `json:"title"`
+	LogoURL           *string  `json:"logo_url"`
+	WelcomeMarkdown   string   `json:"welcome_markdown"`
+	WebClientURL      *string  `json:"web_client_url"`
+	Theme             themeDTO `json:"theme"`
+	OnboardingEnabled bool     `json:"onboarding_enabled"`
 }
 
 type brandingSettings struct {
-	Title           string  `json:"title"`
-	WelcomeMarkdown string  `json:"welcome_markdown"`
-	HasLogo         bool    `json:"has_logo"`
-	WebClientURL    *string `json:"web_client_url"`
+	Title             string   `json:"title"`
+	WelcomeMarkdown   string   `json:"welcome_markdown"`
+	HasLogo           bool     `json:"has_logo"`
+	WebClientURL      *string  `json:"web_client_url"`
+	Theme             themeDTO `json:"theme"`
+	OnboardingEnabled bool     `json:"onboarding_enabled"`
+}
+
+// Theme presets (components.schemas.Theme.preset).
+const (
+	ThemePresetRustDesk = "rustdesk"
+	ThemePresetShadcn   = "shadcn"
+)
+
+// themeDTO is components.schemas.Theme: a colour preset and optional
+// #RRGGBB overrides of the accent and of the page background per mode.
+type themeDTO struct {
+	Preset          string  `json:"preset"`
+	Accent          *string `json:"accent"`
+	BackgroundLight *string `json:"background_light"`
+	BackgroundDark  *string `json:"background_dark"`
+}
+
+func defaultTheme() themeDTO { return themeDTO{Preset: ThemePresetRustDesk} }
+
+// normalize lower-cases colours, maps "" to nil and returns the first
+// invalid field (relative to "theme.") with its message.
+func (t *themeDTO) normalize() (field, msg string) {
+	switch t.Preset {
+	case "":
+		t.Preset = ThemePresetRustDesk
+	case ThemePresetRustDesk, ThemePresetShadcn:
+	default:
+		return "preset", "must be rustdesk or shadcn"
+	}
+	for _, c := range []struct {
+		name string
+		v    **string
+	}{{"accent", &t.Accent}, {"background_light", &t.BackgroundLight}, {"background_dark", &t.BackgroundDark}} {
+		if *c.v == nil {
+			continue
+		}
+		v := strings.ToLower(strings.TrimSpace(**c.v))
+		if v == "" {
+			*c.v = nil
+			continue
+		}
+		if !isHexColor(v) {
+			return c.name, "must be a #RRGGBB colour"
+		}
+		*c.v = &v
+	}
+	return "", ""
+}
+
+func isHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	_, err := hex.DecodeString(s[1:])
+	return err == nil
+}
+
+// loadTheme reads branding.theme; a damaged value falls back to the default.
+func loadTheme(ctx context.Context, st *store.Settings) (themeDTO, error) {
+	t, err := store.GetOr(ctx, st, store.SettingBrandingTheme, defaultTheme())
+	if err != nil {
+		return defaultTheme(), err
+	}
+	if f, _ := t.normalize(); f != "" {
+		return defaultTheme(), nil
+	}
+	return t, nil
 }
 
 // shareLinksSettings is PanelSettings.share_links: the switch (read-only,
@@ -172,6 +243,10 @@ func (a *resources) loadSettings(ctx context.Context) (panelSettingsDTO, error) 
 	errs(e)
 	s.Branding.HasLogo, _, e = a.d.Store.Assets().Exists(ctx, store.AssetLogo)
 	errs(e)
+	s.Branding.Theme, e = loadTheme(ctx, st)
+	errs(e)
+	s.Branding.OnboardingEnabled, e = store.GetOr(ctx, st, store.SettingBrandingOnboarding, true)
+	errs(e)
 	s.ShareLinks.Enabled = shareLinksEnabled(ctx, a.d)
 	s.ShareLinks.PageTitle, e = store.GetOr(ctx, st, SettingSharePageTitle, "")
 	errs(e)
@@ -211,9 +286,11 @@ type panelSettingsPatch struct {
 	RateLimits     json.RawMessage `json:"rate_limits"`
 	TrustedProxies json.RawMessage `json:"trusted_proxies"`
 	Branding       *struct {
-		Title           *string     `json:"title"`
-		WelcomeMarkdown *string     `json:"welcome_markdown"`
-		WebClientURL    opt[string] `json:"web_client_url"`
+		Title             *string     `json:"title"`
+		WelcomeMarkdown   *string     `json:"welcome_markdown"`
+		WebClientURL      opt[string] `json:"web_client_url"`
+		Theme             *themeDTO   `json:"theme"`
+		OnboardingEnabled *bool       `json:"onboarding_enabled"`
 	} `json:"branding"`
 	ShareLinks *struct {
 		Enabled     *bool   `json:"enabled"`
@@ -305,6 +382,16 @@ func (a *resources) handleUpdateSettings(w http.ResponseWriter, r *http.Request)
 				}
 				set[store.SettingBrandingWebClientURL] = u
 			}
+		}
+		if b.Theme != nil {
+			th := *b.Theme
+			if fld, msg := th.normalize(); fld != "" {
+				f["branding.theme."+fld] = msg
+			}
+			set[store.SettingBrandingTheme] = th
+		}
+		if b.OnboardingEnabled != nil {
+			set[store.SettingBrandingOnboarding] = *b.OnboardingEnabled
 		}
 	}
 	if sl := in.ShareLinks; sl != nil {
@@ -431,7 +518,15 @@ func (a *resources) branding(ctx context.Context) (brandingDTO, error) {
 	if err != nil {
 		return brandingDTO{}, err
 	}
-	out := brandingDTO{Title: title, WelcomeMarkdown: welcome, WebClientURL: web}
+	theme, err := loadTheme(ctx, st)
+	if err != nil {
+		return brandingDTO{}, err
+	}
+	onboarding, err := store.GetOr(ctx, st, store.SettingBrandingOnboarding, true)
+	if err != nil {
+		return brandingDTO{}, err
+	}
+	out := brandingDTO{Title: title, WelcomeMarkdown: welcome, WebClientURL: web, Theme: theme, OnboardingEnabled: onboarding}
 	ok, sum, err := a.d.Store.Assets().Exists(ctx, store.AssetLogo)
 	if err != nil {
 		return brandingDTO{}, err

@@ -667,6 +667,8 @@ export const handlers = [
       logo_url: null,
       welcome_markdown: db.panelSettings.branding.welcome_markdown,
       web_client_url: db.panelSettings.branding.web_client_url ?? null,
+      theme: db.panelSettings.branding.theme,
+      onboarding_enabled: db.panelSettings.branding.onboarding_enabled,
     } satisfies S["Branding"]),
   ),
   http.get(`${B}/dashboard`, () => {
@@ -793,6 +795,7 @@ export const handlers = [
             health: health(),
           }
         : null,
+      mcp: { mode: "read", url: "https://desk-admin.example.com/api/v1/mcp" },
     } satisfies S["About"]);
   }),
   http.get(`${B}/lookup/users`, ({ request }) => {

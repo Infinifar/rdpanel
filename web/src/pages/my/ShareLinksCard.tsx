@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/api/client";
 import { shareKeys, shareLinksApi, type ShareLink, type ShareScope } from "@/api/share";
 import { ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, Mono, RelativeTime, useToastError } from "@/components";
+import { OneLineInstall } from "@/components/OneLineInstall";
 import { QrCanvas } from "@/components/QrCanvas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -284,7 +285,7 @@ function LinkDialog({ shown, onClose }: { shown: { link: ShareLink; fresh: boole
   const url = shown?.link.url;
   return (
     <Dialog open={!!shown} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent closeLabel={t("common.close")} className="max-w-sm">
+      <DialogContent closeLabel={t("common.close")} className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{shown?.fresh ? t("share.card.created") : shown?.link.label || t("share.card.untitled")}</DialogTitle>
           <DialogDescription>{shown?.fresh ? t("share.card.createdHint") : t("share.card.qrHint")}</DialogDescription>
@@ -298,6 +299,7 @@ function LinkDialog({ shown, onClose }: { shown: { link: ShareLink; fresh: boole
               <Mono className="min-w-0 flex-1 break-all text-xs">{url}</Mono>
               <CopyButton value={url} label={t("share.card.copy")} />
             </div>
+            {shown?.link.status === "active" && <OneLineInstall link={url} />}
           </div>
         )}
       </DialogContent>

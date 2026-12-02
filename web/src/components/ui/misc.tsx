@@ -84,6 +84,69 @@ export const TabsTrigger = React.forwardRef<
 ));
 TabsTrigger.displayName = "TabsTrigger";
 
+/* ── Segmented control ────────────────────────────────────────────────── */
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: React.ReactNode;
+  /** Small trailing note, such as "this device". */
+  hint?: React.ReactNode;
+}
+
+/**
+ * A row of mutually exclusive choices that looks like TabsList. It wraps on
+ * narrow screens instead of scrolling.
+ */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  size = "default",
+  className,
+  "aria-label": ariaLabel,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: readonly SegmentedOption<T>[];
+  size?: "default" | "sm";
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn("inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground", className)}
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            data-state={on ? "active" : "inactive"}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
+              on && "bg-background text-foreground shadow",
+            )}
+          >
+            {o.label}
+            {o.hint && (
+              <span className={cn("rounded-full px-1.5 py-px text-[10px] font-normal leading-4", on ? "bg-primary/15 text-primary" : "bg-background/60")}>
+                {o.hint}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export const TabsContent = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>

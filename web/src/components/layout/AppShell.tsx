@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { BookOpen, Info, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { BookOpen, GraduationCap, Info, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { auth } from "@/api/auth";
 import { aboutQuery, dashboardApi } from "@/api/system";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { Onboarding } from "@/components/layout/Onboarding";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { API_DOCS_URL } from "@/lib/api-docs";
+import { startOnboarding } from "@/lib/onboarding";
 import { LiveProvider, useLiveStatus } from "@/lib/live";
 import { displayName, useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -164,6 +166,10 @@ function UserMenu() {
             {t("nav.about")}
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => startOnboarding()}>
+          <GraduationCap />
+          {t("onboarding.menu")}
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={API_DOCS_URL}>
             <BookOpen />
@@ -249,6 +255,7 @@ export function AppShell() {
           <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 p-3 md:p-6">
             <Outlet />
           </main>
+          <Onboarding />
         </div>
       </div>
     </LiveProvider>

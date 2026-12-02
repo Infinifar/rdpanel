@@ -8,7 +8,8 @@ possible: whoever opens `<public_url>/s/<token>` gets
   [Install client](install-client.md)); on macOS, Linux, Android and iPhone/iPad the official
   packages from GitHub or the App Store, with short steps;
 - a QR code (`config=<config string>`) for the RustDesk mobile app's scanner;
-- the manual settings (ID server, relay, API server, key, config string) with copy buttons.
+- the manual settings (ID server, relay, API server, key, config string) with copy buttons;
+- [one-command installs](#one-command-install) for Windows, Linux and macOS.
 
 Nothing else is on the page: no owner, label, counters or expiry, and no other files.
 
@@ -56,6 +57,35 @@ revoke any of them. Every creation and revocation is in the admin audit log
 **Settings → Branding → Share page**: the page title (default "Connect to `<host>`") and a
 short description (up to 500 characters). Both are plain text and shown escaped.
 
+## One-command install
+
+Every active link also serves an install script, so a client can be set up from a console
+without opening the page. The commands are on the share page and in the link dialog of
+**Share this server**:
+
+| system | command |
+|---|---|
+| Windows, PowerShell | `irm https://desk.example.com/s/<token>/install.ps1 | iex` |
+| Windows, Command Prompt or a `.bat` file | `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://desk.example.com/s/<token>/install.ps1 | iex"` |
+| Linux and macOS | `curl -fsSL https://desk.example.com/s/<token>/install.sh | sh` |
+
+Each script installs RustDesk when it is missing and then applies this server's settings
+(`--config`, plus the ICE servers when **Server → Client options → Add to install commands**
+is on):
+
+- **Windows** asks for administrator rights (RustDesk ignores `--config` without them),
+  finds an existing installation (EXE, MSI or winget, per-user too), and otherwise downloads
+  the preconfigured installer through the same link, so it counts towards **Max downloads**.
+- **Linux** picks the package by architecture (x86_64, aarch64) and package manager (`apt-get`
+  → `.deb`; `dnf`, `yum` or `zypper` → `.rpm`), checks its SHA-256, installs it with sudo
+  and restarts the `rustdesk` service.
+- **macOS** copies RustDesk.app out of the official `.dmg` (SHA-256 checked) into
+  `/Applications` and applies the settings with sudo. Screen Recording and Accessibility still
+  have to be allowed by hand.
+
+The scripts contain nothing but what the page shows. A revoked, expired or unknown link
+answers with a script that prints the reason and fails, instead of an HTML page.
+
 ## Reverse proxy
 
 The page lives on the **public** host (`RDPANEL_PUBLIC_URL`), next to the RustDesk client
@@ -81,6 +111,7 @@ log replaces the token with `[token]`.
 |---|---|
 | `GET /s/{token}` | the page (200; 404 for unknown and 410 for revoked, expired, used up or suspended links, with a "This link is no longer valid" page) |
 | `GET /s/{token}/info` | the page's data: connection settings, page texts, downloads (JSON) |
+| `GET /s/{token}/install.ps1`, `install.sh` | [one-command installs](#one-command-install) (`text/plain`) |
 | `GET /s/{token}/windows/{arch}` | the preconfigured Windows installer (`x64`, `arm64`); a request that starts a download counts one download, resumed ranges are free |
 | `GET /s/assets/*`, `/s/favicon.svg` | the page's static files |
 

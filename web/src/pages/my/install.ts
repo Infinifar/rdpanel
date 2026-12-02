@@ -140,3 +140,13 @@ export function qrValue(configString: string): string {
 export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 }
+
+/** One-command installs of a share link (served at <link>/install.ps1 and install.sh). */
+export function oneLiners(link: string): { powershell: string; cmd: string; unix: string } {
+  const base = link.replace(/\/+$/, "");
+  return {
+    powershell: `irm ${base}/install.ps1 | iex`,
+    cmd: `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm ${base}/install.ps1 | iex"`,
+    unix: `curl -fsSL ${base}/install.sh | sh`,
+  };
+}

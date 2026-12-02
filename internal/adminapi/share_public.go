@@ -5,6 +5,7 @@ package adminapi
 //	GET /s/{token}                the page (web/share.html, a Vite entry)
 //	GET /s/{token}/info           its data: connection settings and downloads
 //	GET /s/{token}/windows/{arch} the preconfigured Windows installer
+//	GET /s/{token}/install.ps1, install.sh  one-command installs (share_install.go)
 //	GET /s/assets/*, /s/favicon.svg  the page's static files
 //
 // Nothing but this server's connection settings and the official clients is
@@ -99,6 +100,7 @@ func RegisterSharePublic(r chi.Router, d Deps, webFS fs.FS) {
 			r.Use(httpx.RateLimit(h.pages, "5", tooManyShareRequests))
 			r.Get("/{token}", h.page)
 			r.Get("/{token}/info", h.info)
+			r.Get("/{token}/install.{kind:ps1|sh}", h.installScript)
 		})
 		r.With(httpx.RateLimit(h.downloads, "30", tooManyShareRequests)).Get("/{token}/windows/{arch}", h.windows)
 	})

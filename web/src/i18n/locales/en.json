@@ -83,7 +83,12 @@
     "typeToConfirm": "Type {{text}} to confirm",
     "updatedCount_one": "{{count}} item updated",
     "updatedCount_other": "{{count}} items updated",
-    "yes": "Yes"
+    "yes": "Yes",
+    "note": "Note",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "saving": "Saving…",
+    "evaluating": "Evaluating…"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -1088,7 +1093,31 @@
     "ldapUserDn": "User DN",
     "ldapResolvedGroup": "Resolved RD Panel group",
     "ldapDiscoveredGroups": "Discovered groups",
-    "ldapRunTest": "Run test"
+    "ldapRunTest": "Run test",
+    "theme": {
+      "title": "Colours",
+      "hint": "The palette of the panel, its sign-in page and share pages, for every user.",
+      "preset": "Preset",
+      "presets": {
+        "rustdesk": "RustDesk",
+        "shadcn": "Neutral black"
+      },
+      "accent": "Accent",
+      "backgroundLight": "Background (light)",
+      "backgroundDark": "Background (dark)",
+      "pick": "Pick a colour",
+      "reset": "Use the preset colour",
+      "colorInvalid": "Use #RRGGBB",
+      "previewNote": "Changes show here at once; other users see them after you save. Cards, borders and the sidebar follow the background."
+    },
+    "onboarding": {
+      "title": "Onboarding",
+      "hint": "A short tour of the panel for each user after the first sign-in.",
+      "enabled": "Show the tour to new users",
+      "enabledHint": "Shown once per user and browser. Anyone can replay it from the user menu.",
+      "showNow": "Show the tour now"
+    },
+    "mcp": "AI agents (MCP endpoint)"
   },
   "security": {
     "description": "Your profile, password, two-factor authentication and linked accounts.",
@@ -1362,7 +1391,9 @@
       "hint": "Shown on public share links (/s/…). Plain text only.",
       "pageTitle": "Page title",
       "description": "Description",
-      "descriptionHint": "Shown under the title; empty = a short default text. Up to 500 characters."
+      "descriptionHint": "Shown under the title; empty = a short default text. Up to 500 characters.",
+      "enabled": "Public share links",
+      "enabledHint": "While off, every /s/… link answers 404 and no new link can be created."
     },
     "public": {
       "defaultTitle": "Connect to {{host}}",
@@ -1880,7 +1911,8 @@
       "assertionFailed": "Failed",
       "expected": "Expected",
       "actual": "Actual"
-    }
+    },
+    "roleName": "Role name"
   },
   "webclient": {
     "title": "Web remote desktop",
@@ -1988,6 +2020,86 @@
       "github": "Compare on GitHub",
       "verify": "Check the downloaded file",
       "linux": "The commands above check the SHA-256 against GitHub's before installing."
+    },
+    "oneLine": {
+      "title": "Install with one command",
+      "powershell": "Windows, PowerShell",
+      "cmd": "Windows, Command Prompt or a .bat file",
+      "unix": "Linux and macOS, Terminal",
+      "hint": "Installs RustDesk when it is missing and points it at this server. Windows asks for administrator rights, Linux and macOS for sudo. Works while the link is valid.",
+      "hintWindows": "Installs RustDesk when it is missing and points it at this server. Windows asks for administrator rights.",
+      "hintUnix": "Installs RustDesk when it is missing (apt, dnf, yum or zypper; a .dmg on macOS) and points it at this server. Asks for your sudo password."
     }
+  },
+  "onboarding": {
+    "menu": "Panel tour",
+    "progress": "Step {{n}} of {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Get started",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to {{title}}, {{name}}",
+        "body": "This is where your RustDesk devices, address books and access live. A few steps show where things are; it takes under a minute."
+      },
+      "install": {
+        "title": "Install the client",
+        "body": "Download RustDesk already pointed at this server, or copy a one-line install command. Sign in to the client with your panel account to get your address book.",
+        "open": "Open Install client"
+      },
+      "devices": {
+        "title": "Devices and address books",
+        "body": "Devices you sign in on appear under My devices. Address books keep the computers you connect to, and can be shared with colleagues.",
+        "open": "Open address books"
+      },
+      "tokens": {
+        "title": "API tokens and AI agents",
+        "body": "In your profile you can create personal API tokens for scripts, and connect an AI agent such as Claude over MCP. It acts with your rights only.",
+        "open": "Open profile"
+      },
+      "people": {
+        "title": "Users and groups",
+        "body": "Create accounts, invite people by e-mail or bring them in through LDAP and single sign-on. Groups decide who sees which devices.",
+        "open": "Open users"
+      },
+      "acl": {
+        "title": "Access control",
+        "body": "Rules say who may connect to whom, and with what permissions. Test a pair of user and device before you roll a rule out.",
+        "open": "Open access control"
+      },
+      "server": {
+        "title": "Server",
+        "body": "hbbs and hbbr status, the public key, relays, logs and the console. Clients need the ID server address and the key from here.",
+        "open": "Open server"
+      },
+      "agents": {
+        "title": "Automation and AI agents",
+        "body": "Personal API tokens drive scripts and the MCP server: Claude Code or Claude Desktop can answer questions about devices, users and logs. You can replay this tour from the user menu.",
+        "open": "Create an API token"
+      }
+    }
+  },
+  "mcpConnect": {
+    "title": "Connect an AI agent (MCP)",
+    "hint": "Claude Code, Claude Desktop and other MCP clients can answer questions about the panel and, if you allow it, change things. They act with an API token and your rights, nothing more.",
+    "endpoint": "MCP endpoint in the panel:",
+    "modes": {
+      "off": "off",
+      "read": "read only",
+      "write": "read and write",
+      "dangerous": "everything, incl. deletions"
+    },
+    "offHint": "The administrator turns it on with RDPANEL_MCP on the server. The local option below works without it.",
+    "how": "How to connect",
+    "http": "Over HTTP",
+    "local": "Local command",
+    "recommended": "simplest",
+    "httpHint": "Replace rdp_... with a token from the list above. A Read only token gets read tools only.",
+    "httpOff": "The panel's MCP endpoint is off. An administrator can enable it with <code>RDPANEL_MCP=read</code> (or <code>write</code>, <code>dangerous</code>) in the server environment.",
+    "localHint": "Runs the rdpanel binary on your computer; it talks to this panel's API. Add --allow-write after \"rdpanel mcp\" to let the agent change things.",
+    "installBinary": "Get the binary (Go 1.26+)",
+    "desktop": "Claude Desktop: Settings → Developer → Edit Config",
+    "tokenNote": "Create a token above and paste it in place of rdp_.... It is shown only once; revoke it here to cut the agent off."
   }
 }

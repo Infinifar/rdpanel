@@ -203,6 +203,11 @@ describe("server settings form", () => {
 
 describe("panel settings form", () => {
   const values: SettingsValues = {
+    theme_preset: "rustdesk",
+    theme_accent: " #FF8800 ",
+    theme_background_light: "",
+    theme_background_dark: "#0a0a0b",
+    onboarding_enabled: true,
     web_client_url: "",
     title: " Panel ",
     welcome_markdown: "hi",
@@ -227,9 +232,10 @@ describe("panel settings form", () => {
     expect(settingsSchema.safeParse(values).success).toBe(true);
     expect(
       issues(
-        settingsSchema.safeParse({ ...values, web_client_url: "ftp://x", session_idle_hours: "0", admin_audit_days: "-1" }),
+        settingsSchema.safeParse({ ...values, web_client_url: "ftp://x", session_idle_hours: "0", admin_audit_days: "-1", theme_accent: "red" }),
       ),
     ).toEqual({
+      theme_accent: "settings.theme.colorInvalid",
       web_client_url: "settings.urlInvalid",
       session_idle_hours: "validation.range",
       admin_audit_days: "validation.integer",
@@ -241,7 +247,13 @@ describe("panel settings form", () => {
     expect(p).not.toHaveProperty("public_url");
     expect(p).not.toHaveProperty("trusted_proxies");
     expect(p).not.toHaveProperty("rate_limits");
-    expect(p.branding).toEqual({ title: "Panel", welcome_markdown: "hi", web_client_url: null });
+    expect(p.branding).toEqual({
+      title: "Panel",
+      welcome_markdown: "hi",
+      web_client_url: null,
+      theme: { preset: "rustdesk", accent: "#ff8800", background_light: null, background_dark: "#0a0a0b" },
+      onboarding_enabled: true,
+    });
     expect(p.share_links).toEqual({ enabled: true, page_title: "Connect to Acme", description: "Call IT" });
     expect(p.auth?.client_token_lifetime_hours).toBe(4380);
     expect(p.retention?.admin_audit_days).toBe(0);

@@ -46,10 +46,11 @@ A Go backend + React UI for [RustDesk](https://rustdesk.com), and a drop-in repl
     ([how](docs/acl-policy.md#3-enforcement));
   - client MDM strategies with heartbeat push (security presets, group and device overrides);
   - "Install client" with the official clients preconfigured for this server, and opt-in
-    public share links (`/s/<token>`) that give anyone the same without an account
-    ([share links](docs/share-links.md));
+    public share links (`/s/<token>`) that give anyone the same without an account, down to
+    one-command installs (`irm … | iex`, `curl … | sh`) ([share links](docs/share-links.md));
   - audit logs, identity providers, hbbs/hbbr control;
-  - English and Russian, light and dark themes, mobile layout.
+  - English and Russian, light and dark themes (RustDesk colours or neutral black, custom
+    accent and backgrounds), a short tour after the first sign-in, mobile layout.
 - **Sign-in & Directory:**
   - password, TOTP 2FA with recovery codes, passkeys (WebAuthn) for the panel;
   - LDAP / Active Directory integration with auto-provisioning, group mapping and periodic background sync;

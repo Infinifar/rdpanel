@@ -1151,3 +1151,42 @@ func TestDevicesNotRegistered(t *testing.T) {
 		t.Fatalf("not_registered: %v", got)
 	}
 }
+
+func TestSettingsTheme(t *testing.T) {
+	e := newREnv(t, false)
+	anon := e.client()
+	code, m, _ := anon.do("GET", "/branding", nil)
+	th, _ := m["theme"].(map[string]any)
+	if code != 200 || th["preset"] != ThemePresetRustDesk || th["accent"] != nil || m["onboarding_enabled"] != true {
+		t.Fatalf("defaults: %d %v", code, m)
+	}
+	code, m, _ = e.admin.do("PATCH", "/settings", map[string]any{"branding": map[string]any{
+		"theme":              map[string]any{"preset": "shadcn", "accent": " #FF8800 ", "background_light": "", "background_dark": "#0a0a0b"},
+		"onboarding_enabled": false,
+	}})
+	b, _ := m["branding"].(map[string]any)
+	th, _ = b["theme"].(map[string]any)
+	if code != 200 || th["preset"] != "shadcn" || th["accent"] != "#ff8800" || th["background_light"] != nil ||
+		th["background_dark"] != "#0a0a0b" || b["onboarding_enabled"] != false {
+		t.Fatalf("patch: %d %v", code, m)
+	}
+	code, m, _ = anon.do("GET", "/branding", nil)
+	if th, _ = m["theme"].(map[string]any); code != 200 || th["accent"] != "#ff8800" || m["onboarding_enabled"] != false {
+		t.Fatalf("public: %d %v", code, m)
+	}
+	code, m, _ = e.admin.do("PATCH", "/settings", map[string]any{"branding": map[string]any{
+		"theme": map[string]any{"preset": "neon", "accent": "red"}}})
+	f, _ := m["error"].(map[string]any)["fields"].(map[string]any)
+	if code != 400 || f["branding.theme.preset"] == nil {
+		t.Fatalf("invalid preset: %d %v", code, m)
+	}
+	code, m, _ = e.admin.do("PATCH", "/settings", map[string]any{"branding": map[string]any{
+		"theme": map[string]any{"preset": "rustdesk", "accent": "#12345g"}}})
+	f, _ = m["error"].(map[string]any)["fields"].(map[string]any)
+	if code != 400 || f["branding.theme.accent"] == nil {
+		t.Fatalf("invalid colour: %d %v", code, m)
+	}
+	if code, _, _ := e.admin.do("PATCH", "/settings", map[string]any{"branding": map[string]any{"theme": map[string]any{"x": 1}}}); code != 400 {
+		t.Fatalf("unknown theme field: %d", code)
+	}
+}

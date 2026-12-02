@@ -1,20 +1,23 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageUp, Lock, RotateCcw, Save, Trash2 } from "lucide-react";
+import { GraduationCap, ImageUp, Lock, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { dashboardApi, settingsApi, type PanelSettings, type PanelSettingsPatch } from "@/api/system";
+import { aboutQuery, dashboardApi, settingsApi, type PanelSettings, type PanelSettingsPatch } from "@/api/system";
 import { ErrorState, Field, Markdown, PageHeader, useToastError } from "@/components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/ui/misc";
+import { Segmented, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/ui/misc";
+import { applyBrandTheme, readStoredBrandTheme, type BrandTheme } from "@/lib/brand-theme";
+import { startOnboarding } from "@/lib/onboarding";
 import { displayName, useMe } from "@/lib/session";
+import { cn } from "@/lib/utils";
 import { EmailSettingsCard } from "@/pages/EmailSettingsCard";
 import { LDAPSettingsCard } from "@/pages/LDAPSettingsCard";
 
@@ -40,7 +43,17 @@ const httpUrl = z
     }
   }, "settings.urlInvalid");
 
+const hexColor = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), "settings.theme.colorInvalid");
+
 export const settingsSchema = z.object({
+  theme_preset: z.enum(["rustdesk", "shadcn"]),
+  theme_accent: hexColor,
+  theme_background_light: hexColor,
+  theme_background_dark: hexColor,
+  onboarding_enabled: z.boolean(),
   web_client_url: httpUrl,
   title: z.string().trim().min(1, "validation.required").max(64, "validation.tooLong"),
   welcome_markdown: z.string().max(20000, "validation.tooLong"),
@@ -73,6 +86,11 @@ const RETENTION = [
 
 function toValues(s: PanelSettings): SettingsValues {
   return {
+    theme_preset: s.branding.theme.preset,
+    theme_accent: s.branding.theme.accent ?? "",
+    theme_background_light: s.branding.theme.background_light ?? "",
+    theme_background_dark: s.branding.theme.background_dark ?? "",
+    onboarding_enabled: s.branding.onboarding_enabled,
     web_client_url: s.branding.web_client_url ?? "",
     title: s.branding.title,
     welcome_markdown: s.branding.welcome_markdown,
@@ -95,7 +113,13 @@ function toValues(s: PanelSettings): SettingsValues {
  */
 export function toPatch(v: SettingsValues): PanelSettingsPatch {
   return {
-    branding: { title: v.title.trim(), welcome_markdown: v.welcome_markdown, web_client_url: v.web_client_url.trim() || null },
+    branding: {
+      title: v.title.trim(),
+      welcome_markdown: v.welcome_markdown,
+      web_client_url: v.web_client_url.trim() || null,
+      theme: themeOf(v),
+      onboarding_enabled: v.onboarding_enabled,
+    },
     share_links: { enabled: v.share_links_enabled, page_title: v.share_page_title.trim(), description: v.share_description.trim() },
     auth: {
       password_login_enabled: v.password_login_enabled,
@@ -107,6 +131,72 @@ export function toPatch(v: SettingsValues): PanelSettingsPatch {
     },
     retention: Object.fromEntries(RETENTION.map((k) => [k, Number(v[k])])),
   };
+}
+
+/** The theme part of the form as the API shape. Exported for tests. */
+export function themeOf(v: Pick<SettingsValues, "theme_preset" | "theme_accent" | "theme_background_light" | "theme_background_dark">): BrandTheme {
+  const c = (x: string | undefined) => (x?.trim() ? x.trim().toLowerCase() : null);
+  return { preset: v.theme_preset, accent: c(v.theme_accent), background_light: c(v.theme_background_light), background_dark: c(v.theme_background_dark) };
+}
+
+const PRESET_SWATCHES: Record<BrandTheme["preset"], { light: string[]; dark: string[] }> = {
+  rustdesk: { light: ["#ffffff", "#efeff2", "#0071ff"], dark: ["#18191e", "#24252b", "#0071ff"] },
+  shadcn: { light: ["#ffffff", "#f4f4f5", "#2563eb"], dark: ["#09090b", "#27272a", "#3b82f6"] },
+};
+
+function Swatches({ colors }: { colors: string[] }) {
+  return (
+    <span className="inline-flex overflow-hidden rounded-sm ring-1 ring-black/10 dark:ring-white/15" aria-hidden>
+      {colors.map((c) => (
+        <span key={c} className="h-3.5 w-2.5" style={{ background: c }} />
+      ))}
+    </span>
+  );
+}
+
+/** A colour picker with a hex field; empty = the preset's colour. */
+function ColorField({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+  error,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  error?: string;
+}) {
+  const { t } = useTranslation();
+  const valid = /^#[0-9a-fA-F]{6}$/.test(value);
+  return (
+    <Field label={label} htmlFor={id} error={error}>
+      <div className="flex items-center gap-2">
+        <label
+          className={cn("relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-md border shadow-sm", !valid && "border-dashed")}
+          style={{ background: valid ? value : placeholder }}
+          title={t("settings.theme.pick")}
+        >
+          <input
+            type="color"
+            className="absolute inset-0 cursor-pointer opacity-0"
+            value={valid ? value.toLowerCase() : placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label={label}
+          />
+        </label>
+        <Input id={id} className="max-w-[9rem] font-mono" placeholder={placeholder} value={value} maxLength={7} onChange={(e) => onChange(e.target.value)} />
+        {value && (
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => onChange("")} aria-label={t("settings.theme.reset")} title={t("settings.theme.reset")}>
+            <X />
+          </Button>
+        )}
+      </div>
+    </Field>
+  );
 }
 
 /** Host name of a URL ("" when it is not one). */
@@ -220,10 +310,18 @@ export function SettingsPage() {
   const me = useMe();
   const toastError = useToastError();
   const q = useQuery({ queryKey: ["settings"], queryFn: settingsApi.get });
+  const about = useQuery(aboutQuery);
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema) });
   useEffect(() => {
     if (q.data) form.reset(toValues(q.data));
   }, [q.data, form]);
+  // Preview unsaved colours live; leaving the page restores the saved theme.
+  const [preset, accent, bgLight, bgDark] = form.watch(["theme_preset", "theme_accent", "theme_background_light", "theme_background_dark"]);
+  useEffect(() => {
+    if (!preset) return;
+    applyBrandTheme(themeOf({ theme_preset: preset, theme_accent: accent, theme_background_light: bgLight, theme_background_dark: bgDark }), false);
+  }, [preset, accent, bgLight, bgDark]);
+  useEffect(() => () => applyBrandTheme(readStoredBrandTheme(), false), []);
 
   const save = useMutation({
     mutationFn: (v: SettingsValues) => settingsApi.update(toPatch(v)),
@@ -279,6 +377,16 @@ export function SettingsPage() {
             <ConfigValue label={t("settings.trustedProxies")} env="RDPANEL_TRUSTED_PROXIES">
               {q.data.trusted_proxies.length ? q.data.trusted_proxies.join(", ") : <span className="text-muted-foreground">{t("settings.notSet")}</span>}
             </ConfigValue>
+            <ConfigValue label={t("settings.mcp")} env="RDPANEL_MCP">
+              {about.data ? (
+                <>
+                  {t(`mcpConnect.modes.${about.data.mcp.mode}`)}
+                  {about.data.mcp.url && <span className="text-muted-foreground"> · {about.data.mcp.url}</span>}
+                </>
+              ) : (
+                "…"
+              )}
+            </ConfigValue>
             <Field label={t("settings.webClientUrl")} htmlFor="s-web_client_url" error={err("web_client_url")} hint={t("settings.webClientUrlHint")}>
               <Input id="s-web_client_url" placeholder="https://web.example.com" {...form.register("web_client_url")} />
             </Field>
@@ -293,6 +401,67 @@ export function SettingsPage() {
             <Field label={t("settings.logo")}>
               <LogoUploader hasLogo={q.data.branding.has_logo} />
             </Field>
+          </Section>
+          <Section title={t("settings.theme.title")} description={t("settings.theme.hint")}>
+            <Field label={t("settings.theme.preset")} className="flex flex-col items-start">
+              <Controller
+                control={form.control}
+                name="theme_preset"
+                render={({ field }) => (
+                  <Segmented
+                    aria-label={t("settings.theme.preset")}
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={(["rustdesk", "shadcn"] as const).map((p) => ({
+                      value: p,
+                      label: (
+                        <>
+                          <Swatches colors={PRESET_SWATCHES[p].dark} />
+                          {t(`settings.theme.presets.${p}`)}
+                        </>
+                      ),
+                    }))}
+                  />
+                )}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {(
+                [
+                  ["theme_accent", "accent", PRESET_SWATCHES[preset ?? "rustdesk"].light[2]],
+                  ["theme_background_light", "backgroundLight", PRESET_SWATCHES[preset ?? "rustdesk"].light[0]],
+                  ["theme_background_dark", "backgroundDark", PRESET_SWATCHES[preset ?? "rustdesk"].dark[0]],
+                ] as const
+              ).map(([name, key, ph]) => (
+                <Controller
+                  key={name}
+                  control={form.control}
+                  name={name}
+                  render={({ field }) => (
+                    <ColorField id={`s-${name}`} label={t(`settings.theme.${key}`)} value={field.value ?? ""} onChange={field.onChange} placeholder={ph ?? ""} error={err(name)} />
+                  )}
+                />
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("settings.theme.previewNote")}</p>
+          </Section>
+          <Section title={t("settings.onboarding.title")} description={t("settings.onboarding.hint")}>
+            <SwitchRow
+              id="s-onboarding_enabled"
+              label={t("settings.onboarding.enabled")}
+              hint={t("settings.onboarding.enabledHint")}
+              control={
+                <Controller
+                  control={form.control}
+                  name="onboarding_enabled"
+                  render={({ field }) => <Switch id="s-onboarding_enabled" checked={field.value} onCheckedChange={field.onChange} />}
+                />
+              }
+            />
+            <Button type="button" variant="outline" size="sm" onClick={() => startOnboarding()}>
+              <GraduationCap />
+              {t("settings.onboarding.showNow")}
+            </Button>
           </Section>
           <Section title={t("settings.welcome")} description={t("settings.welcomeHint", { username: "{{username}}" })}>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -51,7 +51,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/ui/misc";
+import { Segmented, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@/components/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -1102,22 +1102,16 @@ function TrafficSection({ r }: { r: Relay }) {
       <SectionTitle
         actions={
           <div className="flex items-center gap-1">
-            <Button
-              variant={hours === 24 ? "secondary" : "ghost"}
+            <Segmented
               size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => setHours(24)}
-            >
-              24h
-            </Button>
-            <Button
-              variant={hours === 168 ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => setHours(168)}
-            >
-              7d
-            </Button>
+              className="p-0.5"
+              value={String(hours)}
+              onChange={(v) => setHours(Number(v))}
+              options={[
+                { value: "24", label: "24h" },
+                { value: "168", label: "7d" },
+              ]}
+            />
             <Button
               variant="ghost"
               size="sm"

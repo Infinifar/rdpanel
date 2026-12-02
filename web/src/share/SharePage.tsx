@@ -6,10 +6,11 @@ import { fetchShareInfo, type ShareInfoResult, type SharePublicInfo } from "@/ap
 import { copyText, CopyButton, Mono } from "@/components/common";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { OneLineInstall } from "@/components/OneLineInstall";
 import { QrCanvas } from "@/components/QrCanvas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/misc";
+import { Segmented, Skeleton } from "@/components/ui/misc";
 import { detectPlatform, formatSize, PLATFORMS, qrValue, type PlatformId } from "@/pages/my/install";
 import { customTitle, GITHUB_RELEASES_URL, platformDownloads, type ShareDownload } from "@/share/page";
 
@@ -115,22 +116,12 @@ function ShareContent({ info, token, title }: { info: SharePublicInfo; token: st
 
       <Card>
         <CardContent className="space-y-5 p-4 sm:p-6">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("install.platform")}>
-            {PLATFORMS.map((p) => (
-              <Button
-                key={p}
-                type="button"
-                role="tab"
-                aria-selected={platform === p}
-                variant={platform === p ? "default" : "outline"}
-                size="sm"
-                onClick={() => setPlatform(p)}
-              >
-                {t(`install.platforms.${p}`)}
-                {p === detected && <span className="ml-1 text-[10px] opacity-70">· {t("install.thisDevice")}</span>}
-              </Button>
-            ))}
-          </div>
+          <Segmented
+              aria-label={t("install.platform")}
+              value={platform}
+              onChange={setPlatform}
+              options={PLATFORMS.map((p) => ({ value: p, label: t(`install.platforms.${p}`), hint: p === detected ? t("install.thisDevice") : undefined }))}
+            />
           <PlatformSection info={info} token={token} platform={platform} />
         </CardContent>
       </Card>
@@ -211,6 +202,7 @@ function GitHubButton({ info }: { info: SharePublicInfo }) {
 function PlatformSection({ info, token, platform }: { info: SharePublicInfo; token: string; platform: PlatformId }) {
   const { t } = useTranslation();
   const downloads = platformDownloads(info, platform, token);
+  const link = `${window.location.origin}/s/${token}`;
   const icon =
     platform === "macos" ? <Apple className="h-4 w-4" /> : platform === "linux" ? <Terminal className="h-4 w-4" /> : platform === "windows" ? <Monitor className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />;
   const heading = (
@@ -227,6 +219,7 @@ function PlatformSection({ info, token, platform }: { info: SharePublicInfo; tok
         <DownloadButtons downloads={downloads} />
         <Steps items={[t("share.public.windows.step1"), t("share.public.windows.step2"), t("share.public.windows.step3")]} />
         <p className="text-xs text-muted-foreground">{t("share.public.windows.keepName")}</p>
+        <OneLineInstall link={link} only="windows" />
       </div>
     );
   }
@@ -241,6 +234,8 @@ function PlatformSection({ info, token, platform }: { info: SharePublicInfo; tok
       {platform === "android" && <p className="text-sm">{t("share.public.android.step1")}</p>}
       {platform === "ios" && <p className="text-sm">{t("share.public.ios.step1")}</p>}
       {mobile ? <MobileApply /> : <DesktopApply configString={info.config_string} />}
+      {(platform === "linux" || platform === "macos") && <OneLineInstall link={link} only="unix" />}
+      {platform === "windows" && <OneLineInstall link={link} only="windows" />}
     </div>
   );
 }

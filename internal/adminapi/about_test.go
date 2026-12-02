@@ -49,6 +49,14 @@ func TestAbout(t *testing.T) {
 	if m["server"] != nil {
 		t.Fatalf("server details leaked to a user: %v", m["server"])
 	}
+	if mcp, _ := m["mcp"].(map[string]any); mcp["mode"] != "off" || mcp["url"] != nil {
+		t.Fatalf("mcp off: %v", m["mcp"])
+	}
+	e.deps.Config.MCP = "read"
+	code, m, _ = user.do(http.MethodGet, "/about", nil)
+	if mcp, _ := m["mcp"].(map[string]any); code != 200 || mcp["mode"] != "read" || mcp["url"] != "http://panel.test/api/v1/mcp" {
+		t.Fatalf("mcp read: %v", m["mcp"])
+	}
 
 	code, m, _ = admin.do(http.MethodGet, "/about", nil)
 	want(t, "admin about", code, 200, m)

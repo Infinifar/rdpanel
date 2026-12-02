@@ -5154,7 +5154,7 @@ components:
       enum: [windows, macos, linux, android, ios, other]
     Branding:
       type: object
-      required: [title, logo_url, welcome_markdown]
+      required: [title, logo_url, welcome_markdown, theme, onboarding_enabled]
       properties:
         title: { type: string }
         logo_url: { type: [string, "null"], description: "Same-origin URL of the uploaded logo (cache-busted), or null." }
@@ -5162,6 +5162,21 @@ components:
           type: string
           description: Markdown shown on the dashboard; `{{username}}` is substituted client-side. Rendered sanitized (DOMPurify).
         web_client_url: { type: [string, "null"], description: Optional external RustDesk web client link-out. }
+        theme: { $ref: "#/components/schemas/Theme" }
+        onboarding_enabled: { type: boolean, description: Show the short tour to each user after their first sign-in. }
+
+    Theme:
+      type: object
+      description: Panel colours. The preset sets the whole palette; each colour overrides one part of it.
+      required: [preset, accent, background_light, background_dark]
+      properties:
+        preset:
+          type: string
+          enum: [rustdesk, shadcn]
+          description: "rustdesk (default): the RustDesk client's colours. shadcn: neutral zinc with a near-black dark mode."
+        accent: { type: [string, "null"], pattern: "^#[0-9a-fA-F]{6}$", description: "Buttons, links and focus rings (#RRGGBB); null = the preset's." }
+        background_light: { type: [string, "null"], pattern: "^#[0-9a-fA-F]{6}$", description: "Page background in light mode; cards, borders and the sidebar follow it." }
+        background_dark: { type: [string, "null"], pattern: "^#[0-9a-fA-F]{6}$", description: "Page background in dark mode." }
 
     Dashboard:
       type: object
@@ -5361,11 +5376,19 @@ components:
         relay_url: { type: string, description: "hbbr WebSocket URL; empty = id_url with /ws/relay" }
         key: { type: string, description: "Server public key (base64)" }
 
+    AboutMcp:
+      type: object
+      description: The panel-hosted MCP endpoint for AI agents (RDPANEL_MCP). The local `rdpanel mcp` command works whatever this says.
+      required: [mode, url]
+      properties:
+        mode: { type: string, enum: ["off", read, write, dangerous], description: Highest tool tier the endpoint offers. }
+        url: { type: [string, "null"], description: "Absolute endpoint URL; null while off." }
     About:
       type: object
-      required: [name, version, hbb, update, server]
+      required: [name, version, hbb, update, server, mcp]
       properties:
         name: { type: string, description: Product name (RD Panel). }
+        mcp: { $ref: "#/components/schemas/AboutMcp" }
         version: { $ref: "#/components/schemas/VersionInfo" }
         hbb: { $ref: "#/components/schemas/AboutHbb" }
         update: { $ref: "#/components/schemas/UpdateCheck" }
@@ -6507,12 +6530,14 @@ components:
           description: "Read-only (RDPANEL_ADMIN_URL, default public_url): panel base URL."
         branding:
           type: object
-          required: [title, welcome_markdown, has_logo, web_client_url]
+          required: [title, welcome_markdown, has_logo, web_client_url, theme, onboarding_enabled]
           properties:
             title: { type: string, maxLength: 64 }
             welcome_markdown: { type: string, maxLength: 20000 }
             has_logo: { type: boolean }
             web_client_url: { type: [string, "null"] }
+            theme: { $ref: "#/components/schemas/Theme" }
+            onboarding_enabled: { type: boolean }
         share_links:
           type: object
           description: Public server share links and the texts of their page (plain text, shown escaped).
@@ -6572,6 +6597,8 @@ components:
             title: { type: string, maxLength: 64 }
             welcome_markdown: { type: string, maxLength: 20000 }
             web_client_url: { type: [string, "null"] }
+            theme: { $ref: "#/components/schemas/Theme", description: Replaces the whole theme. }
+            onboarding_enabled: { type: boolean }
         share_links:
           type: object
           additionalProperties: false

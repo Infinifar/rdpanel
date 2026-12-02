@@ -14,6 +14,8 @@ import (
 // branding title/welcome and auth.require_admin_2fa keys are in settings.go.
 const (
 	SettingBrandingWebClientURL   = "branding.web_client_url"
+	SettingBrandingTheme          = "branding.theme"
+	SettingBrandingOnboarding     = "branding.onboarding_enabled"
 	SettingPasswordLoginEnabled   = "auth.password_login_enabled"
 	SettingSessionIdleHours       = "auth.session_idle_hours"
 	SettingSessionAbsoluteDays    = "auth.session_absolute_days"

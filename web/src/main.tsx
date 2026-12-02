@@ -10,12 +10,15 @@ import { setUnauthorizedHandler } from "@/api/client";
 import { initI18n } from "@/i18n";
 import { loginRedirect } from "@/lib/guards";
 import { queryClient } from "@/lib/query";
+import { BrandThemeSync } from "@/components/layout/BrandThemeSync";
+import { applyBrandTheme, readStoredBrandTheme } from "@/lib/brand-theme";
 import { applyTheme, readStoredTheme } from "@/lib/theme";
 import { ThemeProvider } from "@/lib/theme-provider";
 import { createAppRouter } from "@/router";
 
 // Apply the theme before the first paint (no inline script: CSP is script-src 'self').
 applyTheme(readStoredTheme());
+applyBrandTheme(readStoredBrandTheme(), false);
 initI18n();
 
 const router = createAppRouter(queryClient);
@@ -43,6 +46,7 @@ async function start() {
     <StrictMode>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
+          <BrandThemeSync />
           <RouterProvider router={router} />
         </QueryClientProvider>
       </ThemeProvider>

@@ -4,11 +4,13 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/bropines/rdpanel/internal/buildinfo"
+	"github.com/bropines/rdpanel/internal/config"
 	"github.com/bropines/rdpanel/internal/httpx"
 	"github.com/bropines/rdpanel/internal/updatecheck"
 )
@@ -50,6 +52,35 @@ type aboutDTO struct {
 	HBB     aboutHBBDTO     `json:"hbb"`
 	Update  aboutUpdateDTO  `json:"update"`
 	Server  *aboutServerDTO `json:"server"`
+	MCP     aboutMCPDTO     `json:"mcp"`
+}
+
+// aboutMCPDTO is components.schemas.AboutMcp: the panel-hosted MCP endpoint
+// (RDPANEL_MCP) for the "Connect an AI agent" instructions.
+type aboutMCPDTO struct {
+	Mode string  `json:"mode"`
+	URL  *string `json:"url"`
+}
+
+// MCPPath is where internal/app mounts the MCP endpoint.
+const MCPPath = "/api/v1/mcp"
+
+func (c *b2bCore) aboutMCP() aboutMCPDTO {
+	out := aboutMCPDTO{Mode: config.MCPOff}
+	cfg := c.d.Config
+	if cfg == nil || cfg.MCP == "" {
+		return out
+	}
+	out.Mode = cfg.MCP
+	if cfg.MCP != config.MCPOff {
+		base := cfg.AdminURL
+		if base == "" {
+			base = cfg.PublicURL
+		}
+		u := strings.TrimRight(base, "/") + MCPPath
+		out.URL = &u
+	}
+	return out
 }
 
 func (c *b2bCore) registerAbout(r chi.Router) {
@@ -94,6 +125,7 @@ func (c *b2bCore) handleAbout(w http.ResponseWriter, r *http.Request, started ti
 		// AGPL-3.0 §13: every user can see where the hbbs/hbbr sources are.
 		HBB:    aboutHBBDTO{Repo: strPtr(bi.HBBRepo), Ref: strPtr(bi.HBBRef)},
 		Update: c.updateStatus(r, bi.Version, admin),
+		MCP:    c.aboutMCP(),
 	}
 	if admin {
 		now := c.d.Store.Now()

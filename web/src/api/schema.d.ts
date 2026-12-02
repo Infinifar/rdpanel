@@ -3776,6 +3776,23 @@ export interface components {
             welcome_markdown: string;
             /** @description Optional external RustDesk web client link-out. */
             web_client_url?: string | null;
+            theme: components["schemas"]["Theme"];
+            /** @description Show the short tour to each user after their first sign-in. */
+            onboarding_enabled: boolean;
+        };
+        /** @description Panel colours. The preset sets the whole palette; each colour overrides one part of it. */
+        Theme: {
+            /**
+             * @description rustdesk (default): the RustDesk client's colours. shadcn: neutral zinc with a near-black dark mode.
+             * @enum {string}
+             */
+            preset: "rustdesk" | "shadcn";
+            /** @description Buttons, links and focus rings (#RRGGBB); null = the preset's. */
+            accent: string | null;
+            /** @description Page background in light mode; cards, borders and the sidebar follow it. */
+            background_light: string | null;
+            /** @description Page background in dark mode. */
+            background_dark: string | null;
         };
         Dashboard: {
             devices_total: number;
@@ -3980,9 +3997,20 @@ export interface components {
             /** @description Server public key (base64) */
             key: string;
         };
+        /** @description The panel-hosted MCP endpoint for AI agents (RDPANEL_MCP). The local `rdpanel mcp` command works whatever this says. */
+        AboutMcp: {
+            /**
+             * @description Highest tool tier the endpoint offers.
+             * @enum {string}
+             */
+            mode: "off" | "read" | "write" | "dangerous";
+            /** @description Absolute endpoint URL; null while off. */
+            url: string | null;
+        };
         About: {
             /** @description Product name (RD Panel). */
             name: string;
+            mcp: components["schemas"]["AboutMcp"];
             version: components["schemas"]["VersionInfo"];
             hbb: components["schemas"]["AboutHbb"];
             update: components["schemas"]["UpdateCheck"];
@@ -5029,6 +5057,8 @@ export interface components {
                 welcome_markdown: string;
                 has_logo: boolean;
                 web_client_url: string | null;
+                theme: components["schemas"]["Theme"];
+                onboarding_enabled: boolean;
             };
             /** @description Public server share links and the texts of their page (plain text, shown escaped). */
             share_links: {
@@ -5082,6 +5112,9 @@ export interface components {
                 title?: string;
                 welcome_markdown?: string;
                 web_client_url?: string | null;
+                /** @description Replaces the whole theme. */
+                theme?: components["schemas"]["Theme"];
+                onboarding_enabled?: boolean;
             };
             share_links?: {
                 /** @description While off, everything under /s answers 404 and no link can be created. */

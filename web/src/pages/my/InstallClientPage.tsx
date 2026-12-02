@@ -7,7 +7,7 @@ import { clientsApi, type ClientDownloads } from "@/api/system";
 import { CopyButton, ErrorState, Mono, PageHeader } from "@/components";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/misc";
+import { Segmented, Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 import { ShareLinksCard } from "./ShareLinksCard";
 import { QrCanvas } from "./TotpSection";
@@ -42,22 +42,12 @@ export function InstallClientPage() {
       {!d.public_key && <Warning>{t("install.noKey")}</Warning>}
       {d.enabled && d.error && d.assets.length === 0 && <Warning>{t("install.lookupFailed")}</Warning>}
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("install.platform")}>
-        {PLATFORMS.map((p) => (
-          <Button
-            key={p}
-            type="button"
-            role="tab"
-            aria-selected={platform === p}
-            variant={platform === p ? "default" : "outline"}
-            size="sm"
-            onClick={() => setPlatform(p)}
-          >
-            {t(`install.platforms.${p}`)}
-            {p === detected && <span className="ml-1 text-[10px] opacity-70">· {t("install.thisDevice")}</span>}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        aria-label={t("install.platform")}
+        value={platform}
+        onChange={setPlatform}
+        options={PLATFORMS.map((p) => ({ value: p, label: t(`install.platforms.${p}`), hint: p === detected ? t("install.thisDevice") : undefined }))}
+      />
 
       {platform === "windows" && <WindowsCard d={d} />}
       {platform === "macos" && <MacCard d={d} />}
@@ -241,13 +231,16 @@ function LinuxCard({ d }: { d: ClientDownloads }) {
   const rpm = findAsset(d.assets, `linux-rpm-${arch}`);
   return (
     <PlatformCard icon={<Terminal className="h-4 w-4" />} title={t("install.platforms.linux")}>
-      <div className="flex flex-wrap gap-1.5">
-        {(["x64", "arm64"] as const).map((a) => (
-          <Button key={a} type="button" size="sm" variant={arch === a ? "secondary" : "ghost"} onClick={() => setArch(a)}>
-            {a === "x64" ? "x86_64" : "ARM64"}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        size="sm"
+        aria-label={t("install.platforms.linux")}
+        value={arch}
+        onChange={setArch}
+        options={[
+          { value: "x64", label: "x86_64" },
+          { value: "arm64", label: "ARM64" },
+        ]}
+      />
       {deb && <CommandBlock title={t("install.linux.deb")} command={linuxCommand(deb, d.config_string, d.ice_servers)} />}
       {rpm && <CommandBlock title={t("install.linux.rpm")} command={linuxCommand(rpm, d.config_string, d.ice_servers)} />}
       <div className="flex flex-wrap gap-2">

@@ -43,6 +43,9 @@ also takes a `confirm` argument that must repeat the target (the id, the IP, the
 the word `apply` for policy and settings changes); a call with a wrong or missing `confirm` is
 refused before anything reaches the panel.
 
+The panel shows ready-made commands for both under **Profile & security → Connect an AI agent
+(MCP)**, with the endpoint state; **Settings → General** shows the `RDPANEL_MCP` value.
+
 Two ways to run it:
 
 - **stdio** (`rdpanel mcp`): the agent starts the `rdpanel` binary on your machine; it talks to

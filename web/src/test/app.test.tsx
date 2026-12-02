@@ -51,8 +51,13 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-function loginAs(userId: number | null) {
+function loginAs(userId: number | null, { tour = false } = {}) {
   localStorage.setItem("rdpanel-mock-user", userId === null ? "" : String(userId));
+  // The first-sign-in tour is a modal; most tests want the page behind it.
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    if (tour) localStorage.removeItem(`rdpanel-onboarding-seen:${id}`);
+    else localStorage.setItem(`rdpanel-onboarding-seen:${id}`, "1");
+  }
 }
 
 function renderApp(path: string) {
@@ -358,5 +363,25 @@ describe("profile → API tokens", () => {
     await user.click(within(confirm).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(screen.queryByText("ci deploy")).not.toBeInTheDocument());
     expect(screen.getByText("backup script")).toBeInTheDocument();
+  });
+});
+
+describe("first sign-in tour", () => {
+  it("opens once for a new admin and can be replayed from the user menu", async () => {
+    loginAs(1, { tour: true });
+    const user = userEvent.setup();
+    renderApp("/");
+    const dialog = await screen.findByRole("dialog", undefined, { timeout: 5000 });
+    expect(within(dialog).getByText("Step 1 of 6")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /Next/ }));
+    expect(within(dialog).getByText("Install the client")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /Back/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(localStorage.getItem("rdpanel-onboarding-seen:1")).toBe("1");
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Panel tour" }));
+    expect(await screen.findByText("Step 1 of 6")).toBeInTheDocument();
   });
 });

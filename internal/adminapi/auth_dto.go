@@ -59,6 +59,9 @@ type meDTO struct {
 	MustEnrollTOTP bool    `json:"must_enroll_totp"`
 	// CanShareLinks: share links are on and the user may create them.
 	CanShareLinks bool `json:"can_share_links"`
+	// APITokenScope is the access of the API token the request used
+	// (omitted for cookie sessions).
+	APITokenScope string `json:"api_token_scope,omitempty"`
 }
 
 // sessionDTO is components.schemas.Session.

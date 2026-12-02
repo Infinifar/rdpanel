@@ -465,8 +465,12 @@ func (c *authCore) handleMe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, meDTO{User: NewUserDTO(s.User, s.TOTPEnabled), CSRFToken: csrf,
-		MustEnrollTOTP: s.MustEnrollTOTP, CanShareLinks: share})
+	me := meDTO{User: NewUserDTO(s.User, s.TOTPEnabled), CSRFToken: csrf,
+		MustEnrollTOTP: s.MustEnrollTOTP, CanShareLinks: share}
+	if s.APIToken != nil {
+		me.APITokenScope = string(s.APIToken.Scope)
+	}
+	httpx.WriteJSON(w, http.StatusOK, me)
 }
 
 type providerOptionDTO struct {

@@ -3592,6 +3592,12 @@ export interface components {
             must_enroll_totp?: boolean;
             /** @description Share links are on (RDPANEL_SHARE_LINKS_ENABLED) and this user may create them. */
             can_share_links?: boolean;
+            /**
+             * @description Present only when the request authenticated with a personal API token: its access
+             *     (`read` allows GET/HEAD only). Lets scripts and the MCP server hide what they cannot do.
+             * @enum {string}
+             */
+            api_token_scope?: "read" | "write";
         };
         /** @description An active panel session or client token of a user. */
         Session: {

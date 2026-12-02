@@ -58,6 +58,7 @@ export const settingsSchema = z.object({
   title: z.string().trim().min(1, "validation.required").max(64, "validation.tooLong"),
   welcome_markdown: z.string().max(20000, "validation.tooLong"),
   share_links_enabled: z.boolean(),
+  install_public_script: z.boolean(),
   share_page_title: z.string().trim().max(80, "validation.tooLong"),
   share_description: z.string().max(500, "validation.tooLong"),
   password_login_enabled: z.boolean(),
@@ -95,6 +96,7 @@ function toValues(s: PanelSettings): SettingsValues {
     title: s.branding.title,
     welcome_markdown: s.branding.welcome_markdown,
     share_links_enabled: s.share_links.enabled,
+    install_public_script: s.install.public_script,
     share_page_title: s.share_links.page_title,
     share_description: s.share_links.description,
     password_login_enabled: s.auth.password_login_enabled,
@@ -120,6 +122,7 @@ export function toPatch(v: SettingsValues): PanelSettingsPatch {
       theme: themeOf(v),
       onboarding_enabled: v.onboarding_enabled,
     },
+    install: { public_script: v.install_public_script },
     share_links: { enabled: v.share_links_enabled, page_title: v.share_page_title.trim(), description: v.share_description.trim() },
     auth: {
       password_login_enabled: v.password_login_enabled,
@@ -475,6 +478,20 @@ export function SettingsPage() {
                 </div>
               </div>
             </div>
+          </Section>
+          <Section title={t("install.oneLine.settingsTitle")} description={t("install.oneLine.settingsHint", { host: q.data.public_url || "https://desk.example.com" })}>
+            <SwitchRow
+              id="s-install_public_script"
+              label={t("install.oneLine.settingsSwitch")}
+              hint={t("install.oneLine.settingsSwitchHint")}
+              control={
+                <Controller
+                  control={form.control}
+                  name="install_public_script"
+                  render={({ field }) => <Switch id="s-install_public_script" checked={field.value} onCheckedChange={field.onChange} />}
+                />
+              }
+            />
           </Section>
           <Section title={t("share.settings.title")} description={t("share.settings.hint")}>
             <SwitchRow

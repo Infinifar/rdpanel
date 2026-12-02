@@ -601,6 +601,7 @@ export const panelSettings: S["PanelSettings"] = {
     onboarding_enabled: true,
   },
   share_links: { enabled: true, page_title: "", description: "" },
+  install: { public_script: true },
   auth: {
     password_login_enabled: true,
     require_admin_2fa: true,

@@ -5288,6 +5288,9 @@ components:
           description: |
             ICE servers (comma-separated) to set at install time with `--option ice-servers`; present only
             when an admin turned on Client options → `ice_servers_in_install` and saved a list.
+        install_script_base:
+          type: string
+          description: "Where the public one-command install is served (<base>/install.ps1, <base>/install.sh); present only while Settings → install.public_script is on."
         assets:
           type: array
           items: { $ref: "#/components/schemas/ClientAsset" }
@@ -6520,7 +6523,7 @@ components:
 
     PanelSettings:
       type: object
-      required: [public_url, admin_url, branding, share_links, auth, retention, rate_limits, trusted_proxies]
+      required: [public_url, admin_url, branding, share_links, install, auth, retention, rate_limits, trusted_proxies]
       properties:
         public_url:
           type: string
@@ -6546,6 +6549,11 @@ components:
             enabled: { type: boolean, description: "Off until turned on here; RDPANEL_SHARE_LINKS_ENABLED is the starting value." }
             page_title: { type: string, maxLength: 80, description: "Empty = \"Connect to <host>\"" }
             description: { type: string, maxLength: 500 }
+        install:
+          type: object
+          required: [public_script]
+          properties:
+            public_script: { type: boolean, description: "Serve /install.ps1, /install.sh and /install/windows/{arch} on the public host without a session (off by default)." }
         auth:
           type: object
           description: Enforced at runtime (lifetimes apply to new sessions/tokens).
@@ -6599,6 +6607,11 @@ components:
             web_client_url: { type: [string, "null"] }
             theme: { $ref: "#/components/schemas/Theme", description: Replaces the whole theme. }
             onboarding_enabled: { type: boolean }
+        install:
+          type: object
+          additionalProperties: false
+          properties:
+            public_script: { type: boolean }
         share_links:
           type: object
           additionalProperties: false

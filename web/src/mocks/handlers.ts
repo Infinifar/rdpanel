@@ -726,6 +726,7 @@ export const handlers = [
       id_server: "desk.example.com",
       relay_server: "desk.example.com",
       api_server: "https://desk.example.com",
+      ...(db.panelSettings.install.public_script ? { install_script_base: "https://desk.example.com" } : {}),
       ...(db.clientOptions.ice_servers_in_install && db.clientOptions.ice_servers
         ? { ice_servers: db.clientOptions.ice_servers.split(/\r?\n/).join(",") }
         : {}),
@@ -1702,6 +1703,7 @@ export const handlers = [
     const s = db.panelSettings;
     if (b.branding) Object.assign(s.branding, b.branding);
     if (b.share_links) Object.assign(s.share_links, b.share_links);
+    if (b.install) Object.assign(s.install, b.install);
     if (b.auth) Object.assign(s.auth, b.auth);
     if (b.retention) Object.assign(s.retention, b.retention);
     audit(u, "settings.update", "settings", Object.keys(b).join(","));

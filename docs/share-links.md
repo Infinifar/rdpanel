@@ -59,6 +59,16 @@ short description (up to 500 characters). Both are plain text and shown escaped.
 
 ## One-command install
 
+The panel can also serve these scripts without any link, at a permanent address:
+`irm https://desk.example.com/install.ps1 | iex` and `curl -fsSL https://desk.example.com/install.sh | sh`
+(the Windows installer comes from `/install/windows/{x64,arm64}`). This is **off by default**;
+an admin turns it on in **Settings → Branding → One-command install**, and then the commands
+appear at the top of **Install client** for everyone. While off, those paths answer 404.
+Whoever knows the host can then set up a client for it, which is no more than RustDesk clients
+learn anyway (hosts and the public key), but it cannot be revoked per person: use share
+links for that. With split hosts, route `/install.ps1`, `/install.sh` and `/install/` on the
+public host to the panel, as `/s/` below.
+
 Every active link also serves an install script, so a client can be set up from a console
 without opening the page. The commands are on the share page and in the link dialog of
 **Share this server**:

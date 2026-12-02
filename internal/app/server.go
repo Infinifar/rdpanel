@@ -162,6 +162,8 @@ func (a *App) Handler() http.Handler {
 	// Public server share pages: /s/<token> (connection settings and the
 	// preconfigured client, no session), see docs/share-links.md.
 	adminapi.RegisterSharePublic(r, shareDeps, a.WebFS)
+	// Public one-command install (/install.ps1, /install.sh), off by default.
+	adminapi.RegisterInstallPublic(r, shareDeps)
 
 	r.Handle("/*", a.SPA)
 	return r

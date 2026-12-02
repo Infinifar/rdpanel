@@ -2028,7 +2028,13 @@
       "unix": "Linux and macOS, Terminal",
       "hint": "Installs RustDesk when it is missing and points it at this server. Windows asks for administrator rights, Linux and macOS for sudo. Works while the link is valid.",
       "hintWindows": "Installs RustDesk when it is missing and points it at this server. Windows asks for administrator rights.",
-      "hintUnix": "Installs RustDesk when it is missing (apt, dnf, yum or zypper; a .dmg on macOS) and points it at this server. Asks for your sudo password."
+      "hintUnix": "Installs RustDesk when it is missing (apt, dnf, yum or zypper; a .dmg on macOS) and points it at this server. Asks for your sudo password.",
+      "offAdmin": "A short install command (irm … | iex, curl … | sh) is off.",
+      "openSettings": "Turn it on in Settings → Branding",
+      "settingsTitle": "One-command install",
+      "settingsHint": "Serves {{host}}/install.ps1 and /install.sh, so anyone can set up a client with one command from the Install client page.",
+      "settingsSwitch": "Public install command",
+      "settingsSwitchHint": "A permanent address without a session: whoever knows it gets a client set up for this server (only what clients learn anyway: hosts and the public key). Cannot be revoked per person; for that use share links. Off = 404."
     }
   },
   "onboarding": {

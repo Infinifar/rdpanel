@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -35,8 +36,11 @@ type clientDownloadsDTO struct {
 	WindowsFileName string     `json:"windows_file_name,omitempty"`
 	// ICEServers (comma-separated) for the install commands, only when an
 	// admin turned on Server → Client options → "Add to install commands".
-	ICEServers string           `json:"ice_servers,omitempty"`
-	Assets     []clientdl.Asset `json:"assets"`
+	ICEServers string `json:"ice_servers,omitempty"`
+	// InstallScriptBase is where /install.ps1 and /install.sh are served,
+	// only while the public one-command install is on.
+	InstallScriptBase string           `json:"install_script_base,omitempty"`
+	Assets            []clientdl.Asset `json:"assets"`
 }
 
 // windowsInstallers maps the {arch} of /clients/windows/{arch} to assets.
@@ -58,6 +62,9 @@ func (c *b2bCore) handleClients(w http.ResponseWriter, r *http.Request) {
 		if o, err := c.d.ClientOptions.Get(r.Context()); err == nil && o != nil && o.InInstall {
 			out.ICEServers = o.ICEServers
 		}
+	}
+	if installScriptEnabled(r.Context(), c.d) {
+		out.InstallScriptBase = strings.TrimRight(cs.API, "/")
 	}
 	if c.d.Clients == nil {
 		httpx.WriteJSON(w, http.StatusOK, out)

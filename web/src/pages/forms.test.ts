@@ -212,6 +212,7 @@ describe("panel settings form", () => {
     title: " Panel ",
     welcome_markdown: "hi",
     share_links_enabled: true,
+    install_public_script: false,
     share_page_title: " Connect to Acme ",
     share_description: "Call IT\n",
     password_login_enabled: true,
@@ -254,6 +255,7 @@ describe("panel settings form", () => {
       theme: { preset: "rustdesk", accent: "#ff8800", background_light: null, background_dark: "#0a0a0b" },
       onboarding_enabled: true,
     });
+    expect(p.install).toEqual({ public_script: false });
     expect(p.share_links).toEqual({ enabled: true, page_title: "Connect to Acme", description: "Call IT" });
     expect(p.auth?.client_token_lifetime_hours).toBe(4380);
     expect(p.retention?.admin_audit_days).toBe(0);

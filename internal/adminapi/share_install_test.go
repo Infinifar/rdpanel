@@ -1,12 +1,16 @@
 package adminapi
 
 import (
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/bropines/rdpanel/internal/clientdl"
 	"github.com/bropines/rdpanel/internal/store"
@@ -27,7 +31,7 @@ func TestShareInstallScripts(t *testing.T) {
 	if code != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/plain") || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("ps1: %d %v", code, resp.Header)
 	}
-	for _, s := range []string{"$link = '" + base + "'", "$cfg = '", `"$link/windows/$arch"`, "& $exe --config $cfg", "-Verb RunAs"} {
+	for _, s := range []string{"$self = '" + base + "/install.ps1'", "$dl = '" + base + "/windows'", "$cfg = '", `"$dl/$arch"`, "& $exe --config $cfg", "-Verb RunAs"} {
 		if !strings.Contains(ps, s) {
 			t.Fatalf("ps1 lacks %q:\n%s", s, ps)
 		}
@@ -71,7 +75,7 @@ func TestShareInstallScripts(t *testing.T) {
 }
 
 func TestInstallScriptQuoting(t *testing.T) {
-	ps := installPS1("https://p.test/s/T", "cfg", "turn:a.test?x='1'")
+	ps := installPS1("https://p.test/s/T", "https://p.test/s/T/windows", "cfg", "turn:a.test?x='1'")
 	if !strings.Contains(ps, `$ice = 'turn:a.test?x=''1'''`) || !strings.Contains(ps, "--option ice-servers $ice") {
 		t.Fatalf("ps1 ice:\n%s", ps)
 	}
@@ -101,7 +105,7 @@ func TestInstallScriptSyntax(t *testing.T) {
 			continue
 		}
 		f := filepath.Join(dir, "install.ps1")
-		if err := os.WriteFile(f, []byte(installPS1("https://p.test/s/T", "cfg=", "turn:x")), 0o600); err != nil {
+		if err := os.WriteFile(f, []byte(installPS1("https://p.test/s/T", "https://p.test/s/T/windows", "cfg=", "turn:x")), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		check := "$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('" + f + "',[ref]$null,[ref]$e); if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }"
@@ -109,5 +113,56 @@ func TestInstallScriptSyntax(t *testing.T) {
 			t.Fatalf("%s parse: %v\n%s", ps, err, out)
 		}
 		break
+	}
+}
+
+func TestInstallPublicScripts(t *testing.T) {
+	e := newShareEnv(t, false)
+	r := chi.NewRouter()
+	RegisterInstallPublic(r, e.deps)
+	pub := httptest.NewServer(r)
+	t.Cleanup(pub.Close)
+	get := func(p string) (int, string) {
+		resp, err := http.Get(pub.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	admin, _ := e.as("root", store.RoleAdmin)
+
+	// Off by default: nothing public, and /clients offers no command.
+	if code, _ := get("/install.ps1"); code != 404 {
+		t.Fatalf("off: %d", code)
+	}
+	if code, m, _ := admin.do(http.MethodGet, "/clients", nil); code != 200 || m["install_script_base"] != nil {
+		t.Fatalf("clients while off: %d %v", code, m)
+	}
+	code, m, _ := admin.do(http.MethodGet, "/settings", nil)
+	if in, _ := m["install"].(map[string]any); code != 200 || in["public_script"] != false {
+		t.Fatalf("settings default: %v", m["install"])
+	}
+
+	code, m, _ = admin.do(http.MethodPatch, "/settings", map[string]any{"install": map[string]any{"public_script": true}})
+	if in, _ := m["install"].(map[string]any); code != 200 || in["public_script"] != true {
+		t.Fatalf("turn on: %d %v", code, m)
+	}
+	if code, m, _ := admin.do(http.MethodGet, "/clients", nil); code != 200 || m["install_script_base"] != "http://panel.test" {
+		t.Fatalf("clients: %d %v", code, m)
+	}
+	code, ps := get("/install.ps1")
+	if code != 200 || !strings.Contains(ps, "$self = 'http://panel.test/install.ps1'") || !strings.Contains(ps, "$dl = 'http://panel.test/install/windows'") {
+		t.Fatalf("ps1: %d\n%s", code, ps)
+	}
+	if code, sh := get("/install.sh"); code != 200 || !strings.Contains(sh, "macos-arm64) echo") {
+		t.Fatalf("sh: %d\n%s", code, sh)
+	}
+	if code, body := get("/install/windows/x64"); code != 200 || !strings.HasPrefix(body, "MZ") {
+		t.Fatalf("installer: %d %q", code, body)
+	}
+	if code, _ := get("/install/windows/mips"); code != 404 {
+		t.Fatalf("unknown arch: %d", code)
 	}
 }

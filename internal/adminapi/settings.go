@@ -127,6 +127,11 @@ type shareLinksSettings struct {
 	Description string `json:"description"`
 }
 
+// installSettings is PanelSettings.install.
+type installSettings struct {
+	PublicScript bool `json:"public_script"`
+}
+
 type authSettings struct {
 	PasswordLoginEnabled     bool `json:"password_login_enabled"`
 	RequireAdmin2FA          bool `json:"require_admin_2fa"`
@@ -164,6 +169,7 @@ type panelSettingsDTO struct {
 	AdminURL       string             `json:"admin_url"`
 	Branding       brandingSettings   `json:"branding"`
 	ShareLinks     shareLinksSettings `json:"share_links"`
+	Install        installSettings    `json:"install"`
 	Auth           authSettings       `json:"auth"`
 	Retention      retentionSettings  `json:"retention"`
 	RateLimits     rateLimitInfo      `json:"rate_limits"`
@@ -248,6 +254,8 @@ func (a *resources) loadSettings(ctx context.Context) (panelSettingsDTO, error) 
 	s.Branding.OnboardingEnabled, e = store.GetOr(ctx, st, store.SettingBrandingOnboarding, true)
 	errs(e)
 	s.ShareLinks.Enabled = shareLinksEnabled(ctx, a.d)
+	s.Install.PublicScript, e = store.GetOr(ctx, st, SettingInstallPublicScript, false)
+	errs(e)
 	s.ShareLinks.PageTitle, e = store.GetOr(ctx, st, SettingSharePageTitle, "")
 	errs(e)
 	s.ShareLinks.Description, e = store.GetOr(ctx, st, SettingShareDescription, "")
@@ -292,6 +300,9 @@ type panelSettingsPatch struct {
 		Theme             *themeDTO   `json:"theme"`
 		OnboardingEnabled *bool       `json:"onboarding_enabled"`
 	} `json:"branding"`
+	Install *struct {
+		PublicScript *bool `json:"public_script"`
+	} `json:"install"`
 	ShareLinks *struct {
 		Enabled     *bool   `json:"enabled"`
 		PageTitle   *string `json:"page_title"`
@@ -393,6 +404,9 @@ func (a *resources) handleUpdateSettings(w http.ResponseWriter, r *http.Request)
 		if b.OnboardingEnabled != nil {
 			set[store.SettingBrandingOnboarding] = *b.OnboardingEnabled
 		}
+	}
+	if in.Install != nil && in.Install.PublicScript != nil {
+		set[SettingInstallPublicScript] = *in.Install.PublicScript
 	}
 	if sl := in.ShareLinks; sl != nil {
 		if sl.Enabled != nil {

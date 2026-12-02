@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Apple, Download, ExternalLink, Monitor, Smartphone, Terminal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { clientsApi, type ClientDownloads } from "@/api/system";
 import { CopyButton, ErrorState, Mono, PageHeader } from "@/components";
+import { OneLineInstall } from "@/components/OneLineInstall";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented, Skeleton } from "@/components/ui/misc";
+import { useIsAdmin } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { ShareLinksCard } from "./ShareLinksCard";
 import { QrCanvas } from "./TotpSection";
@@ -48,6 +51,8 @@ export function InstallClientPage() {
         onChange={setPlatform}
         options={PLATFORMS.map((p) => ({ value: p, label: t(`install.platforms.${p}`), hint: p === detected ? t("install.thisDevice") : undefined }))}
       />
+
+      <OneCommandCard d={d} platform={platform} />
 
       {platform === "windows" && <WindowsCard d={d} />}
       {platform === "macos" && <MacCard d={d} />}
@@ -327,6 +332,35 @@ function ManualCard({ d }: { d: ClientDownloads }) {
             </div>
           ))}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The public one-command install (irm … | iex, curl … | sh) when an admin
+ * turned it on; admins otherwise get a pointer to the switch.
+ */
+function OneCommandCard({ d, platform }: { d: ClientDownloads; platform: PlatformId }) {
+  const { t } = useTranslation();
+  const admin = useIsAdmin();
+  if (platform === "android" || platform === "ios") return null;
+  const only = platform === "windows" ? "windows" : "unix";
+  if (!d.install_script_base) {
+    if (!admin) return null;
+    return (
+      <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+        {t("install.oneLine.offAdmin")}{" "}
+        <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+          {t("install.oneLine.openSettings")}
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <Card>
+      <CardContent className="pt-5">
+        <OneLineInstall link={d.install_script_base} only={only} />
       </CardContent>
     </Card>
   );

@@ -1,9 +1,11 @@
 package adminapi
 
-// One-command installs from a share link:
+// One-command installs, from a share link or (when an admin turns it on)
+// from the public host itself:
 //
-//	GET /s/{token}/install.ps1   Windows: irm <link>/install.ps1 | iex
-//	GET /s/{token}/install.sh    Linux and macOS: curl -fsSL <link>/install.sh | sh
+//	GET /s/{token}/install.ps1, /install.ps1   Windows: irm <base>/install.ps1 | iex
+//	GET /s/{token}/install.sh, /install.sh     Linux and macOS: curl -fsSL <base>/install.sh | sh
+//	GET /install/windows/{arch}                the preconfigured Windows installer
 //
 // Each script installs the official client when it is missing and points it
 // at this server (--config, plus the ICE servers when an admin added them to
@@ -31,18 +33,20 @@ func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + 
 // shQuote is a POSIX shell single-quoted string.
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// installPS1 is the Windows script. link is the share link URL without a
+// installPS1 is the Windows script. base is where install.ps1 is served
+// (no trailing slash), dl where the Windows installers are (<dl>/x64).
 // trailing slash.
-func installPS1(link, cfg, ice string) string {
+func installPS1(base, dl, cfg, ice string) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s + "\n") }
 	w("# RustDesk for this server: installs the client when it is missing and applies the settings.")
-	w("# Run: irm " + link + "/install.ps1 | iex")
+	w("# Run: irm " + base + "/install.ps1 | iex")
 	w("& {")
 	w("  $ErrorActionPreference = 'Stop'")
 	w("  $ProgressPreference = 'SilentlyContinue'")
 	w("  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'")
-	w("  $link = " + psQuote(link))
+	w("  $self = " + psQuote(base+"/install.ps1"))
+	w("  $dl = " + psQuote(dl))
 	w("  $cfg = " + psQuote(cfg))
 	if ice != "" {
 		w("  $ice = " + psQuote(ice))
@@ -63,7 +67,7 @@ func installPS1(link, cfg, ice string) string {
 	w("  $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())")
 	w("  if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {")
 	w(`    Write-Host 'Asking for administrator rights...'`)
-	w(`    $run = "try { irm '$link/install.ps1' | iex } catch { Write-Host ` + "`$_" + ` -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 1 }"`)
+	w(`    $run = "try { irm '$self' | iex } catch { Write-Host ` + "`$_" + ` -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 1 }"`)
 	w("    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($run))")
 	w("    try {")
 	w("      $p = Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$enc)")
@@ -77,7 +81,7 @@ func installPS1(link, cfg, ice string) string {
 	w("    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }")
 	w("    $f = Join-Path $env:TEMP 'rustdesk-setup.exe'")
 	w(`    Write-Host "Downloading RustDesk ($arch)..."`)
-	w(`    Invoke-WebRequest -UseBasicParsing -Uri "$link/windows/$arch" -OutFile $f`)
+	w(`    Invoke-WebRequest -UseBasicParsing -Uri "$dl/$arch" -OutFile $f`)
 	w(`    Write-Host 'Installing...'`)
 	w("    Start-Process $f -ArgumentList '--silent-install' -Wait")
 	w("    Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue")
@@ -97,12 +101,12 @@ func installPS1(link, cfg, ice string) string {
 // installSH is the Linux/macOS script. Everything is inside main, so a shell
 // reading it from a pipe has the whole script before anything runs (and no
 // command can swallow the rest of it from stdin).
-func installSH(link, cfg, ice string, assets []clientdl.Asset) string {
+func installSH(base, cfg, ice string, assets []clientdl.Asset) string {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s + "\n") }
 	w("#!/bin/sh")
 	w("# RustDesk for this server: installs the client when it is missing and applies the settings.")
-	w("# Run: curl -fsSL " + link + "/install.sh | sh")
+	w("# Run: curl -fsSL " + base + "/install.sh | sh")
 	w("set -eu")
 	w("")
 	w("CFG=" + shQuote(cfg))
@@ -156,7 +160,7 @@ func installSH(link, cfg, ice string, assets []clientdl.Asset) string {
 	w("}")
 	w("")
 	w("main() {")
-	w(`  LINK=` + shQuote(link))
+	w(`  LINK=` + shQuote(base))
 	w(`  SUDO=""`)
 	w(`  if [ "$(id -u)" -ne 0 ]; then have sudo || die "run as root or install sudo"; SUDO=sudo; fi`)
 	w(`  TMP=$(mktemp -d)`)
@@ -211,7 +215,6 @@ func installSH(link, cfg, ice string, assets []clientdl.Asset) string {
 
 // installScript serves install.ps1 or install.sh for an active link.
 func (h *sharePublic) installScript(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	kind := chi.URLParam(r, "kind")
 	if kind != "ps1" && kind != "sh" {
 		http.NotFound(w, r)
@@ -232,7 +235,16 @@ func (h *sharePublic) installScript(w http.ResponseWriter, r *http.Request) {
 		scriptError(w, kind, http.StatusGone, "this link is no longer valid")
 		return
 	}
-	cs := ClientServerSettings(h.d.Config, r)
+	link := strings.TrimRight(ClientServerSettings(h.d.Config, r).API, "/") + SharePath + "/" + chi.URLParam(r, "token")
+	writeInstallScript(w, r, h.d, kind, link, link+"/windows")
+}
+
+// writeInstallScript renders the script of kind ("ps1" or "sh") for this
+// server. base is where the script itself is served, dl the Windows installer
+// prefix.
+func writeInstallScript(w http.ResponseWriter, r *http.Request, d Deps, kind, base, dl string) {
+	ctx := r.Context()
+	cs := ClientServerSettings(d.Config, r)
 	if cs.Key == "" {
 		scriptError(w, kind, http.StatusConflict, "the server key is not available yet; try again later")
 		return
@@ -243,23 +255,22 @@ func (h *sharePublic) installScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ice := ""
-	if h.d.ClientOptions != nil {
-		if o, err := h.d.ClientOptions.Get(ctx); err == nil && o != nil && o.InInstall {
+	if d.ClientOptions != nil {
+		if o, err := d.ClientOptions.Get(ctx); err == nil && o != nil && o.InInstall {
 			ice = o.ICEServers
 		}
 	}
-	link := strings.TrimRight(cs.API, "/") + SharePath + "/" + chi.URLParam(r, "token")
 	var body string
 	if kind == "ps1" {
-		body = installPS1(link, cfg, ice)
+		body = installPS1(base, dl, cfg, ice)
 	} else {
 		var assets []clientdl.Asset
-		if h.d.Clients != nil {
-			if rel := h.d.Clients.Release(ctx).Release; rel != nil {
+		if d.Clients != nil {
+			if rel := d.Clients.Release(ctx).Release; rel != nil {
 				assets = rel.Assets
 			}
 		}
-		body = installSH(link, cfg, ice, assets)
+		body = installSH(base, cfg, ice, assets)
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

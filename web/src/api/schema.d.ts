@@ -3898,6 +3898,8 @@ export interface components {
              *     when an admin turned on Client options → `ice_servers_in_install` and saved a list.
              */
             ice_servers?: string;
+            /** @description Where the public one-command install is served (<base>/install.ps1, <base>/install.sh); present only while Settings → install.public_script is on. */
+            install_script_base?: string;
             assets: components["schemas"]["ClientAsset"][];
         };
         ClientAsset: {
@@ -5068,6 +5070,10 @@ export interface components {
                 page_title: string;
                 description: string;
             };
+            install: {
+                /** @description Serve /install.ps1, /install.sh and /install/windows/{arch} on the public host without a session (off by default). */
+                public_script: boolean;
+            };
             /** @description Enforced at runtime (lifetimes apply to new sessions/tokens). */
             auth: {
                 /** @description False refuses password sign-in for the user role (panel and client); admins keep it. */
@@ -5115,6 +5121,9 @@ export interface components {
                 /** @description Replaces the whole theme. */
                 theme?: components["schemas"]["Theme"];
                 onboarding_enabled?: boolean;
+            };
+            install?: {
+                public_script?: boolean;
             };
             share_links?: {
                 /** @description While off, everything under /s answers 404 and no link can be created. */

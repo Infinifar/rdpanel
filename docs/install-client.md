@@ -44,6 +44,12 @@ the ID, relay, API and key fields. A [share link](share-links.md) works the same
 page shows the same settings and config string for the people you send it to, and it
 offers the preconfigured installer under the same rule.
 
+## One-command install
+
+When an admin turns on **Settings → Branding → One-command install**, the page starts with
+`irm https://<public host>/install.ps1 | iex` (and its CMD form) or `curl -fsSL https://<public host>/install.sh | sh`
+for the chosen platform. Off by default; details in [share-links.md](share-links.md#one-command-install).
+
 ## How downloads work
 
 - The panel looks up the latest RustDesk release (or `RDPANEL_CLIENT_DOWNLOADS_VERSION`)
